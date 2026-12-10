@@ -11,6 +11,9 @@ import * as operations from './pages/operations.js';
 import * as squads from './pages/squads.js';
 import * as admin from './pages/admin.js';
 import * as misc from './pages/misc.js';
+import { enableTilt } from './card.js';
+import { reveal, checkMilestones } from './fx.js';
+import { initPalette } from './palette.js';
 
 const ROUTES = [
   ['', home.render],
@@ -70,7 +73,7 @@ function navGroups() {
       mine.push({ href: '#/candidatures', icon: '志', label: 'Candidatures', key: 'candidatures' });
       mine.push({ href: '#/operations', icon: '戦', label: 'Opérations', key: 'operations' });
       mine.push({ href: '#/escouades', icon: '班', label: 'Escouades', key: 'escouades' });
-      mine.push({ href: '#/ninjas', icon: '名', label: 'Annuaire', key: 'ninjas' });
+      mine.push({ href: '#/ninjas', icon: '札', label: 'Registre des shinobi', key: 'ninjas' });
     }
     g.push({ title: 'Mon espace', items: mine });
     const staff = [];
@@ -95,7 +98,8 @@ function layout() {
   <a class="skip" href="#main">Aller au contenu</a>
   <header class="topbar">
     <button class="icon-btn menu-btn" id="menu-btn" aria-label="Menu">☰</button>
-    <a class="brand" href="#/"><span class="seal">訓</span><span><b>${s.siteName.toUpperCase()}</b><small>Les bataillons de ${s.village}</small></span></a>
+    <a class="brand" href="#/"><span class="seal">${[...(s.siteKanji || s.siteName)][0]}</span><span><b>${s.siteName.toUpperCase()}</b><small>Les bataillons de ${s.village}</small></span></a>
+    <button class="search-btn" data-palette type="button" aria-label="Recherche rapide"><span>⌕</span><span class="search-label">Rechercher…</span><kbd>Ctrl K</kbd></button>
     <div class="top-actions">
       <button class="icon-btn" id="theme-btn" aria-label="Changer de thème" title="Clair / sombre">☾</button>
       ${me ? html`
@@ -162,7 +166,11 @@ export async function route() {
     if (e.data && e.data.maintenance) { mount(main, html`<section class="page narrow"><div class="card center"><h1>Maintenance</h1><p>${e.message}</p></div></section>`); return; }
     mount(main, html`<section class="page narrow"><div class="card center"><h1>Oups</h1><p>${e.message}</p><a href="#/">Retour à l'accueil</a></div></section>`);
   }
-  if (id === renderId) { main.focus({ preventScroll: true }); window.scrollTo(0, 0); }
+  if (id === renderId) {
+    main.focus({ preventScroll: true }); window.scrollTo(0, 0);
+    main.classList.remove('enter'); void main.offsetWidth; main.classList.add('enter');
+    reveal(main);
+  }
 }
 
 async function pollUnread() {
@@ -185,8 +193,11 @@ async function pollUnread() {
   }
   renderShell();
   window.addEventListener('hashchange', route);
+  enableTilt(document);
+  initPalette(() => navGroups().flatMap((g) => g.items).map((i) => ({ icon: i.icon, label: i.label, href: i.href })));
   route();
   setInterval(pollUnread, 60000);
+  if (state.me && state.me.roles.length && !location.hash.startsWith('#/fiche')) api('/me').then((p) => setTimeout(() => checkMilestones(p), 900)).catch(() => {});
 }());
 
 export { raw };

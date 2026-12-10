@@ -6,7 +6,7 @@ const core = require('../core');
 const { ROLES, PERMS } = require('../perms');
 const { h, needAuth, needNinja, needPerm, str, int, HttpError } = require('../http');
 
-const PUBLIC_SETTINGS = ['siteName', 'village', 'grades', 'chakraNatures', 'specialties', 'paths', 'secondNatureMinGrade', 'evalScale', 'courseCategories', 'operationKinds', 'allowSelfRegister', 'maintenance', 'maintenanceMessage', 'welcomeText', 'testCorrector', 'maxSpecialPerNinja'];
+const PUBLIC_SETTINGS = ['siteName', 'siteKanji', 'village', 'grades', 'chakraNatures', 'specialties', 'paths', 'secondNatureMinGrade', 'evalScale', 'courseCategories', 'operationKinds', 'allowSelfRegister', 'maintenance', 'maintenanceMessage', 'welcomeText', 'testCorrector', 'maxSpecialPerNinja'];
 
 router.get('/meta', (req, res) => {
   const s = allSettings();
@@ -257,7 +257,8 @@ router.delete('/users/:id/badges/:badge', needPerm('badge.award'), h((req, res) 
 router.get('/badges', (req, res) => res.json(all(`SELECT b.*, (SELECT COUNT(*) FROM user_badges ub WHERE ub.badge_id = b.id) AS holders FROM badges b ORDER BY b.id`)));
 
 router.get('/leaderboard', h((req, res) => {
-  const ninjas = all(`SELECT u.id, u.char_name, u.display_name, u.avatar, u.grade, u.xp,
+  const ninjas = all(`SELECT u.id, u.char_name, u.display_name, u.avatar, u.grade, u.xp, u.chakra, u.path, (SELECT name FROM clans c WHERE c.id = u.clan_id) AS clan,
+                      (SELECT GROUP_CONCAT(b.name, ' · ') FROM assignments a JOIN battalions b ON b.id = a.battalion_id WHERE a.user_id = u.id AND a.end_at IS NULL AND b.visibility = 'public') AS battalions,
                       (SELECT COUNT(*) FROM registrations r WHERE r.user_id = u.id AND r.presence = 'present') AS presences,
                       (SELECT COUNT(*) FROM user_badges ub WHERE ub.user_id = u.id) AS badges
                       FROM users u WHERE u.status = 'actif' AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id)
@@ -267,7 +268,7 @@ router.get('/leaderboard', h((req, res) => {
                           WHERE b.status = 'actif' AND b.visibility != 'staff' GROUP BY b.id ORDER BY xp DESC`);
   const squads = all(`SELECT s.id, s.name, COUNT(m.user_id) AS members, IFNULL(SUM(u.xp), 0) AS xp FROM squads s
                       LEFT JOIN squad_members m ON m.squad_id = s.id LEFT JOIN users u ON u.id = m.user_id GROUP BY s.id ORDER BY xp DESC LIMIT 20`);
-  res.json({ ninjas, battalions, squads });
+  res.json({ ninjas: ninjas.map((n) => ({ ...n, chakra: core.parse(n.chakra, []) })), battalions, squads });
 }));
 
 module.exports = router;

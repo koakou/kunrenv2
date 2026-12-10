@@ -13,7 +13,7 @@ router.get('/settings', needPerm('admin.site'), h((req, res) => res.json(allSett
 const LISTS = ['grades', 'chakraNatures', 'specialties', 'evalScale', 'paths'];
 const BOOLS = ['allowSelfRegister', 'maintenance', 'chefsDecide', 'autoSendTest'];
 const NUMS = ['xpPerPresence', 'maxSpecialPerNinja', 'reminderMinutes'];
-const TEXTS = ['siteName', 'village', 'maintenanceMessage', 'discordWebhook', 'welcomeText', 'secondNatureMinGrade'];
+const TEXTS = ['siteName', 'siteKanji', 'village', 'maintenanceMessage', 'discordWebhook', 'welcomeText', 'secondNatureMinGrade'];
 router.put('/settings', needPerm('admin.site'), h((req, res) => {
   const b = req.body; const changed = [];
   for (const k of LISTS) if (k in b) {

@@ -1,3 +1,5 @@
+import { shinobiCard } from '../card.js';
+import { leaves } from '../fx.js';
 import { api, state, html, mount, isNinja, fmtDateTime, fmtDate, fmtTime, batTag, status, empty, nl2br, ago, toast, fail, on } from '../lib.js';
 
 function steps(me) {
@@ -8,9 +10,10 @@ function steps(me) {
 
 export async function render(main) {
   const s = state.meta.settings; const me = state.me;
-  const [events, bats, dash] = await Promise.all([
-    api('/events?kind=cours'), api('/battalions'), me ? api('/me/dashboard') : null,
+  const [events, bats, dash, board] = await Promise.all([
+    api('/events?kind=cours'), api('/battalions'), me ? api('/me/dashboard') : null, api('/leaderboard').catch(() => ({ ninjas: [] })),
   ]);
+  const elite = board.ninjas.slice(0, 3);
   const next = events.filter((e) => e.status === 'prevu').slice(0, 6);
   let cta;
   if (!me) cta = html`<p>Connecte-toi, crée ta fiche, et rejoins l'armée de ${s.village}.</p><div class="row"><a class="btn primary" href="#/connexion">Se connecter</a><a class="btn ghost" href="#/cours">Voir les cours ouverts</a></div>`;
@@ -24,15 +27,26 @@ export async function render(main) {
 
   mount(main, html`
   <section class="hero">
+    <canvas class="hero-leaves" aria-hidden="true"></canvas>
     <div class="hero-text">
       <p class="eyebrow">${s.village} · Armée du village</p>
-      <h1>${s.siteName}<span class="kanji">訓練</span></h1>
+      <h1>${s.siteName}${s.siteKanji ? html`<span class="kanji">${s.siteKanji}</span>` : ''}</h1>
       <p class="lead">${s.welcomeText}</p>
       ${steps(me)}
       <div class="hero-cta">${cta}</div>
     </div>
-    <div class="hero-art" aria-hidden="true"><div class="leaf"></div><span>火</span></div>
+    <div class="hero-art" aria-hidden="true"><div class="leaf"></div><div class="leaf l2"></div><span>火</span></div>
   </section>
+  <section class="village-stats">
+    <div><b data-count="${board.ninjas.length}">${board.ninjas.length}</b><small>ninjas en service</small></div>
+    <div><b data-count="${bats.length}">${bats.length}</b><small>bataillons</small></div>
+    <div><b data-count="${next.length}">${next.length}</b><small>cours à venir</small></div>
+    <div><b data-count="${board.ninjas.reduce((a, n) => a + (n.xp || 0), 0)}">0</b><small>XP gagnée par le village</small></div>
+  </section>
+  ${elite.length ? html`<section class="elite">
+    <header class="section-head"><h2>L'élite du village</h2><a href="#/classement">Classement complet</a></header>
+    <div class="elite-fan">${elite.map((n, i) => html`<div class="fan-slot f${i}">${shinobiCard(n, { href: me ? `#/ninjas/${n.id}` : null })}<span class="fan-rank">${['一', '二', '三'][i]}</span></div>`)}</div>
+  </section>` : ''}
 
   ${dash && dash.mobilizations.some((m) => m.response === 'en_attente') ? html`
   <section class="alert-war">
@@ -71,6 +85,7 @@ export async function render(main) {
       <small>${b.members != null ? `${b.members} membre(s)` : ''}${b.chief ? ` · Chef : ${b.chief}` : ''}</small></a>`)}</div>
   </section>`);
 
+  leaves(main.querySelector('.hero-leaves'));
   on(main, 'click', '[data-respond]', async (e, b) => {
     try { await api(`/operations/${b.dataset.respond}/respond`, { method: 'POST', body: { response: b.dataset.r } }); toast('Réponse enregistrée'); render(main); } catch (err) { fail(err); }
   });

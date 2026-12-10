@@ -208,6 +208,7 @@ function tx(fn) {
 // ── Réglages ───────────────────────────────────────────────────────────────
 const DEFAULT_SETTINGS = {
   siteName: cfg.siteName,
+  siteKanji: cfg.siteKanji,
   village: cfg.village,
   grades: cfg.grades,
   chakraNatures: cfg.chakraNatures,

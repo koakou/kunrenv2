@@ -6,6 +6,8 @@
 module.exports = {
   // ⚠ À REMPLIR : nom affiché du site et du village
   siteName: 'Kunren',
+  // Kanji du nom : le premier caractère sert de sceau (logo), le mot entier s'affiche sur l'accueil
+  siteKanji: '訓練',
   village: 'Konoha',
 
   // ⚠ À REMPLIR : grades du RP, du plus bas au plus haut

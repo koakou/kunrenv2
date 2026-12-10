@@ -178,9 +178,10 @@ async function categories(box, data) {
 async function reglages(box) {
   const s = await api('/admin/settings');
   mount(box, html`<form class="form" id="sf">
-    <section class="card"><h2>Identité</h2><div class="grid-2">
+    <section class="card"><h2>Identité</h2><div class="grid-3">
       <label class="field"><span>Nom du site</span><input name="siteName" value="${s.siteName}"></label>
-      <label class="field"><span>Village</span><input name="village" value="${s.village}"></label></div>
+      <label class="field"><span>Village</span><input name="village" value="${s.village}"></label>
+      <label class="field"><span>Kanji du nom (le 1er sert de logo)</span><input name="siteKanji" maxlength="8" value="${s.siteKanji || ''}"></label></div>
       <label class="field"><span>Texte d'accueil</span><textarea name="welcomeText" rows="2">${s.welcomeText}</textarea></label></section>
     <section class="card mt"><h2>Univers RP</h2><p class="muted small">Les grades, natures, voies, spécialités, notes, catégories de cours et types d'opération se gèrent dans l'onglet <a href="#/admin/categories">Catégories</a>.</p>
       <label class="field"><span>Deuxième nature de chakra à partir du grade</span><select name="secondNatureMinGrade">${options(s.grades, s.secondNatureMinGrade)}</select></label></section>
