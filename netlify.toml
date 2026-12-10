@@ -1,8 +1,7 @@
 # ─────────────────────────────────────────────────────────────────────────
 #  Mise en ligne sur Netlify : Netlify sert les pages (dossier public/),
 #  et relaie l'API vers le serveur Node (Railway, VPS…) qui garde la base.
-#  ⚠ À REMPLIR : remplace https://TON-SERVEUR-API par l'adresse de ton serveur
-#  (ex. https://kunren-production.up.railway.app), aux 3 endroits ci-dessous.
+#  Serveur API : Railway (kunrenv2-production.up.railway.app)
 # ─────────────────────────────────────────────────────────────────────────
 
 [build]
@@ -13,19 +12,19 @@
 # de la même adresse, donc le cookie de connexion fonctionne sans réglage CORS.
 [[redirects]]
   from = "/api/*"
-  to = "https://TON-SERVEUR-API/api/:splat"
+  to = "https://kunrenv2-production.up.railway.app/api/:splat"
   status = 200
   force = true
 
 [[redirects]]
   from = "/calendar/*"
-  to = "https://TON-SERVEUR-API/calendar/:splat"
+  to = "https://kunrenv2-production.up.railway.app/calendar/:splat"
   status = 200
   force = true
 
 [[redirects]]
   from = "/healthz"
-  to = "https://TON-SERVEUR-API/healthz"
+  to = "https://kunrenv2-production.up.railway.app/healthz"
   status = 200
   force = true
 
