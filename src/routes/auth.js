@@ -68,7 +68,7 @@ router.get('/discord', (req, res) => {
   res.redirect(`https://discord.com/oauth2/authorize?${q}`);
 });
 
-/** ROLE_MAP=idRoleDiscord:role:ninja,idRole2:battalion:Bataillon médical,idRole3:chakra:Katon,idRole4:grade:Chunin */
+/** ROLE_MAP=idRoleDiscord:role:ninja,idRole2:battalion:Iyashi – bataillon médical,idRole3:chakra:Katon,idRole4:grade:Chunin */
 function parseRoleMap() {
   return (process.env.ROLE_MAP || '').split(',').map((s) => s.trim()).filter(Boolean).map((s) => {
     const [id, type, ...rest] = s.split(':');

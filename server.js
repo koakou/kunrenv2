@@ -13,6 +13,8 @@ if (process.env.SEED_DEMO === 'true') require('./src/demo').seedDemo();
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', process.env.TRUST_PROXY === 'true' ? 1 : false);
+// Derrière Netlify, l'IP du joueur arrive dans un en-tête dédié (CLIENT_IP_HEADER=x-nf-client-connection-ip).
+const clientIp = (req) => (process.env.CLIENT_IP_HEADER && req.get(process.env.CLIENT_IP_HEADER)) || req.ip;
 app.use(express.json({ limit: '1mb' }));
 
 // En-têtes de sécurité
@@ -31,7 +33,7 @@ const hits = new Map();
 function rateLimit(max, windowMs) {
   return (req, res, next) => {
     if (process.env.NODE_ENV === 'test') return next();
-    const key = req.ip + req.baseUrl + max;
+    const key = clientIp(req) + req.baseUrl + max;
     const now = Date.now();
     const e = hits.get(key) || { n: 0, t: now };
     if (now - e.t > windowMs) { e.n = 0; e.t = now; }

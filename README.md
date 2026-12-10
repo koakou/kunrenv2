@@ -140,7 +140,7 @@ Ensuite, presque tout se règle **sans toucher au code** :
 
 ```env
 # idRole:type:valeur   (type = role | battalion | chakra | grade)
-ROLE_MAP=111111:role:ninja,222222:battalion:Bataillon médical,333333:chakra:Katon,444444:grade:Chunin
+ROLE_MAP=111111:role:ninja,222222:battalion:Iyashi – bataillon médical,333333:chakra:Katon,444444:grade:Chunin
 ```
 
 À chaque connexion, le site relit les rôles Discord du joueur et met à jour ses accès, ses natures, son grade
@@ -187,8 +187,15 @@ flowchart LR
 ## Mise en ligne
 
 Le site a besoin d'un **serveur Node qui tourne en continu** et d'un **disque persistant** pour le fichier SQLite.
-Netlify ou Vercel (sites statiques) ne conviennent donc pas. Options possibles : un petit VPS, Railway ou Fly.io avec un volume,
-Render avec un disque, ou même un PC qui reste allumé.
+Netlify ne fait pas tourner ce serveur : il sert les pages et relaie l'API vers lui ([`netlify.toml`](netlify.toml)).
+
+| Montage | Coût | Fichiers fournis |
+|---|---|---|
+| Netlify (pages) + Railway (serveur et base, volume) | 0 € pour une petite communauté (plans gratuits) | `netlify.toml`, `Dockerfile` |
+| Netlify + serveur perso (Oracle Cloud Always Free, VPS) | 0 € (Oracle) ou ~5 €/mois (VPS) | `deploy/docker-compose.vps.yml`, `deploy/Caddyfile` |
+| Tout sur un seul serveur, sans Netlify | idem | `docker-compose.yml` ou `deploy/` |
+
+Le pas-à-pas complet (comptes à créer, variables, Discord, coûts et limites des offres gratuites) est dans le guide de mise en ligne.
 
 **Avec Docker :**
 
@@ -196,11 +203,7 @@ Render avec un disque, ou même un PC qui reste allumé.
 docker compose up -d        # le site écoute sur le port 3000, la base est dans le volume « kunren-data »
 ```
 
-**Sans Docker** (VPS) : `npm ci --omit=dev`, puis `npm start` derrière un proxy HTTPS (Nginx, Caddy) avec `TRUST_PROXY=true`.
-Utilise un gestionnaire de processus (pm2, systemd) pour le relancer automatiquement.
-
-Sauvegardes : une copie de la base est faite chaque jour dans `data/backups/` (14 jours conservés),
-et Administration → Outils permet de la télécharger.
+**Sans Docker** (VPS) : `npm ci --omit=dev`, puis `npm start` derrière un proxy HTTPS (Caddy, Nginx) avec `TRUST_PROXY=true`.
 
 ## Architecture
 
@@ -219,8 +222,12 @@ kunren/
 ├── public/                Application web sans étape de build (modules ES natifs)
 │   ├── js/app.js          Routeur, menu selon les droits
 │   ├── js/lib.js          API, gabarits HTML échappés, formulaires, fenêtres
+│   ├── js/fx.js           Effets : feuilles, apparition au défilement, compteurs, célébrations
+│   ├── js/palette.js      Recherche rapide (Ctrl + K)
 │   ├── js/pages/          Une page par domaine
-│   └── css/style.css      Thème nuit de Konoha + thème clair, responsive
+│   └── css/style.css      Thème nuit de Konoha + thème clair, effets, responsive
+├── netlify.toml           Mise en ligne des pages sur Netlify, API relayée vers le serveur
+├── deploy/                Serveur perso : Docker + HTTPS automatique (Caddy)
 ├── test/api.test.js       Tests de bout en bout (critères du cahier des charges)
 └── docs/screenshots/      Captures du README
 ```

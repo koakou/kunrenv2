@@ -1,3 +1,4 @@
+// Accueil : bandeau du village, chiffres clés, rendez-vous, cours ouverts, annonces, bataillons.
 import { leaves } from '../fx.js';
 import { api, state, html, mount, isNinja, fmtDateTime, fmtDate, fmtTime, batTag, status, empty, nl2br, ago, toast, fail, on } from '../lib.js';
 

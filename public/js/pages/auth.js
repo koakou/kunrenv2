@@ -1,3 +1,4 @@
+// Connexion et création de compte (identifiant ou Discord).
 import { api, html, mount, onSubmit, toast, state } from '../lib.js';
 import { refreshMe, route } from '../app.js';
 

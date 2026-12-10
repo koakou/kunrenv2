@@ -3,6 +3,9 @@
 //  Les repères « ⚠ À REMPLIR » indiquent ce que tu dois adapter à ton serveur.
 //  Presque tout le reste se règle ensuite en direct depuis l'administration.
 // ─────────────────────────────────────────────────────────────────────────────
+/** Nom d'un bataillon de départ à partir de son code (ex. battalionName('medical')). */
+const battalionName = (code) => (module.exports.defaultBattalions.find((b) => b.code === code) || {}).name;
+
 module.exports = {
   // ⚠ À REMPLIR : nom affiché du site et du village
   siteName: 'Kunren',
@@ -43,19 +46,20 @@ module.exports = {
 
   // ⚠ À REMPLIR : bataillons créés au tout premier lancement (modifiables ensuite)
   defaultBattalions: [
-    { name: '1er bataillon – Hi no Ishi', kind: 'base', color: '#c0392b', description: 'Bataillon de base. Entraînement général et cohésion.' },
-    { name: '2e bataillon – Ki no Ha', kind: 'base', color: '#27ae60', description: 'Bataillon de base. Entraînement général et cohésion.' },
-    { name: '3e bataillon – Uzumaki', kind: 'base', color: '#e67e22', description: 'Bataillon de base. Entraînement général et cohésion.' },
-    { name: '4e bataillon – Sarutobi', kind: 'base', color: '#2980b9', description: 'Bataillon de base. Entraînement général et cohésion.' },
-    { name: 'Bataillon médical', kind: 'special', color: '#16a085', reqChakra: null, description: 'Soins sur le terrain, soutien et ninjutsu médical.' },
-    { name: 'Bataillon Katon', kind: 'special', color: '#d35400', reqChakra: 'Katon', description: 'Les meilleurs utilisateurs du feu.' },
-    { name: 'Bataillon Fûton', kind: 'special', color: '#1abc9c', reqChakra: 'Fûton', description: 'Les meilleurs utilisateurs du vent.' },
-    { name: 'Bataillon Raiton', kind: 'special', color: '#f1c40f', reqChakra: 'Raiton', description: 'Les meilleurs utilisateurs de la foudre.' },
-    { name: 'Bataillon Suiton', kind: 'special', color: '#3498db', reqChakra: 'Suiton', description: 'Les meilleurs utilisateurs de l\'eau.' },
-    { name: 'Bataillon Doton', kind: 'special', color: '#8e6e53', reqChakra: 'Doton', description: 'Les meilleurs utilisateurs de la terre.' },
-    { name: 'Bataillon de capture', kind: 'special', color: '#6c3483', visibility: 'staff', description: 'Immobiliser, affaiblir et ramener vivant un ninja à Konoha. Dons héréditaires et techniques de clan.' },
-    { name: 'Bataillon de guerre', kind: 'special', color: '#7b241c', description: 'Force de réaction rapide, entraînée uniquement pour la guerre.' },
-    { name: 'Bataillon de fumigènes et de repli', kind: 'special', color: '#5d6d7e', description: 'Fumigènes, murs et organisation des replis militaires.' },
+    // code : repère interne fixe utilisé par les données de démo (ne s'affiche pas). Le nom reste libre.
+    { code: 'base1', name: '1er bataillon – Hagane', kind: 'base', color: '#c0392b', description: 'Hagane (鋼), l\'acier. Bataillon de base : entraînement général et cohésion.' },
+    { code: 'base2', name: '2e bataillon – Shiranami', kind: 'base', color: '#27ae60', description: 'Shiranami (白波), les vagues blanches. Bataillon de base : entraînement général et cohésion.' },
+    { code: 'base3', name: '3e bataillon – Kagerō', kind: 'base', color: '#e67e22', description: 'Kagerō (陽炎), le mirage. Bataillon de base : entraînement général et cohésion.' },
+    { code: 'base4', name: '4e bataillon – Tsumuji', kind: 'base', color: '#2980b9', description: 'Tsumuji (旋), le tourbillon. Bataillon de base : entraînement général et cohésion.' },
+    { code: 'medical', name: 'Iyashi – bataillon médical', kind: 'special', color: '#16a085', description: 'Iyashi (癒), la guérison. Soins sur le terrain, soutien et ninjutsu médical.' },
+    { code: 'katon', name: 'Homura – bataillon Katon', kind: 'special', color: '#d35400', reqChakra: 'Katon', description: 'Homura (焔), la flamme. Les meilleurs utilisateurs du feu.' },
+    { code: 'futon', name: 'Hayate – bataillon Fûton', kind: 'special', color: '#1abc9c', reqChakra: 'Fûton', description: 'Hayate (疾風), la bourrasque. Les meilleurs utilisateurs du vent.' },
+    { code: 'raiton', name: 'Inazuma – bataillon Raiton', kind: 'special', color: '#f1c40f', reqChakra: 'Raiton', description: 'Inazuma (稲妻), l\'éclair. Les meilleurs utilisateurs de la foudre.' },
+    { code: 'suiton', name: 'Mizuchi – bataillon Suiton', kind: 'special', color: '#3498db', reqChakra: 'Suiton', description: 'Mizuchi (蛟), le dragon des eaux. Les meilleurs utilisateurs de l\'eau.' },
+    { code: 'doton', name: 'Iwao – bataillon Doton', kind: 'special', color: '#8e6e53', reqChakra: 'Doton', description: 'Iwao (巌), le rocher. Les meilleurs utilisateurs de la terre.' },
+    { code: 'capture', name: 'Kusari – bataillon de capture', kind: 'special', color: '#6c3483', visibility: 'staff', description: 'Kusari (鎖), la chaîne. Immobiliser, affaiblir et ramener vivant un ninja au village. Dons héréditaires et techniques de clan.' },
+    { code: 'guerre', name: 'Ikusa – bataillon de guerre', kind: 'special', color: '#7b241c', description: 'Ikusa (戦), la bataille. Force de réaction rapide, entraînée uniquement pour la guerre.' },
+    { code: 'repli', name: 'Kasumi – fumigènes et repli', kind: 'special', color: '#5d6d7e', description: 'Kasumi (霞), la brume. Fumigènes, murs et organisation des replis militaires.' },
   ],
 
   defaultClans: [
@@ -66,3 +70,4 @@ module.exports = {
     { name: 'Sans clan', gifts: '' },
   ],
 };
+module.exports.battalionName = battalionName;

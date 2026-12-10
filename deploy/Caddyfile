@@ -1,0 +1,6 @@
+# Caddy obtient et renouvelle tout seul le certificat HTTPS (Let's Encrypt, gratuit).
+# ⚠ À REMPLIR : ton nom de domaine (ex. kunren.duckdns.org).
+kunren.example.org {
+	encode gzip
+	reverse_proxy kunren:3000
+}

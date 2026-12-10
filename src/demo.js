@@ -1,6 +1,7 @@
 // Données de démonstration (SEED_DEMO=true). Mot de passe de tous les comptes : konoha123
 const { get, run, all, tx } = require('./db');
 const core = require('./core');
+const cfg = require('../config');
 
 exports.seedDemo = function seedDemo() {
   if (get("SELECT 1 AS x FROM users WHERE username = 'kage'")) return;
@@ -29,11 +30,11 @@ exports.seedDemo = function seedDemo() {
       visiteur: mk('visiteur', 'Sora Kibe', [], { grade: 'Étudiant', chakra: ['Fûton'], clan: 'Nara', bio: 'Sort de l\'académie, rêve du bataillon Fûton.' }),
     };
     for (const k of Object.keys(ids)) if (k !== 'visiteur') core.autoAssignBase(ids[k], null);
-    run('UPDATE battalions SET chief_id = ? WHERE name = ?', ids.chefmedic, 'Bataillon médical');
-    run('UPDATE battalions SET chief_id = ? WHERE name = ?', ids.evaluatrice, 'Bataillon de capture');
-    run('UPDATE battalions SET chief_id = ? WHERE name = ?', ids.commandant, 'Bataillon de guerre');
-    run('UPDATE battalions SET chief_id = ? WHERE name = ?', ids.instructeur, '1er bataillon – Hi no Ishi');
-    const med = bat('Bataillon médical').id; const cap = bat('Bataillon de capture').id; const war = bat('Bataillon de guerre').id;
+    run('UPDATE battalions SET chief_id = ? WHERE name = ?', ids.chefmedic, cfg.battalionName('medical'));
+    run('UPDATE battalions SET chief_id = ? WHERE name = ?', ids.evaluatrice, cfg.battalionName('capture'));
+    run('UPDATE battalions SET chief_id = ? WHERE name = ?', ids.commandant, cfg.battalionName('guerre'));
+    run('UPDATE battalions SET chief_id = ? WHERE name = ?', ids.instructeur, cfg.battalionName('base1'));
+    const med = bat(cfg.battalionName('medical')).id; const cap = bat(cfg.battalionName('capture')).id; const war = bat(cfg.battalionName('guerre')).id;
     core.assign(ids.chefmedic, med, null, { reason: 'Chef du bataillon' });
     core.assign(ids.evaluatrice, cap, null, { reason: 'Chef du bataillon' });
     core.assign(ids.commandant, war, null, { reason: 'Chef du bataillon' });
@@ -54,7 +55,7 @@ exports.seedDemo = function seedDemo() {
     ev({ title: 'Fin d\'académie : examen pratique', course: course('Fin d\'académie : examen pratique'), at: at(4, 15), inst: ids.instructeur, cap: 10, loc: 'Académie' });
     ev({ title: 'Immobilisation et capture', course: course('Immobilisation et capture'), at: at(5, 20), inst: ids.evaluatrice, cap: 5, loc: 'Forêt de la mort' });
     ev({ title: 'Taijutsu du matin', course: course('Taijutsu du matin'), at: at(3, 7), inst: ids.choro, dur: 60 });
-    const b1 = bat('1er bataillon – Hi no Ishi').id;
+    const b1 = bat(cfg.battalionName('base1')).id;
     for (let w = 0; w < 4; w++) ev({ kind: 'entrainement', bat: b1, title: 'Entraînement de bataillon', desc: 'Cohésion, formations de combat, exercices en binôme.', at: at(1 + w * 7, 19), inst: ids.instructeur, mo: true });
     ev({ kind: 'entrainement', bat: med, title: 'Simulation de poste de soins', at: at(6, 19), inst: ids.chefmedic, mo: true, loc: 'Hôpital de Konoha' });
 

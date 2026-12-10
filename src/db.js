@@ -187,7 +187,7 @@ function addColumn(table, column, type) {
   const cols = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
   if (!cols.includes(column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
 }
-void addColumn; // (aucune migration pour l'instant)
+// (aucune migration pour l'instant)
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 const stmtCache = new Map();
@@ -274,8 +274,8 @@ function seed() {
   }
   // Cours de base
   if (!get('SELECT 1 AS x FROM courses LIMIT 1')) {
-    const med = get("SELECT id FROM battalions WHERE name = 'Bataillon médical'");
-    const cap = get("SELECT id FROM battalions WHERE name = 'Bataillon de capture'");
+    const med = get('SELECT id FROM battalions WHERE name = ?', cfg.battalionName('medical'));
+    const cap = get('SELECT id FROM battalions WHERE name = ?', cfg.battalionName('capture'));
     const courses = [
       ['Fin d\'académie : examen pratique', 'Valide la sortie de l\'académie : le ninja obtient son accès et rejoint un bataillon de base.', 'academie', 1, null, null, null, 1],
       ['Premiers soins sur le terrain', 'Bandages, points vitaux, stabiliser un blessé sous la pression.', 'formation', 1, null, 'Guérisseur', med && med.id, 0],
@@ -299,4 +299,4 @@ function seed() {
   }
 }
 
-module.exports = { db, all, get, run, tx, getSetting, setSetting, allSettings, DEFAULT_SETTINGS, seed, DB_FILE };
+module.exports = { db, addColumn, all, get, run, tx, getSetting, setSetting, allSettings, DEFAULT_SETTINGS, seed, DB_FILE };

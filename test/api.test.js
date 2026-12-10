@@ -9,6 +9,7 @@ process.env.SEED_DEMO = 'false';
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const app = require('../server');
+const cfg = require('../config');
 
 let base;
 let server;
@@ -147,7 +148,7 @@ test('repérage → convocation → test écrit → correction → bataillon sp�
   // Un instructeur
   ctx.inst = await register('instructeur1');
   await admin.put(`/users/${ctx.inst.id}/roles`, { roles: ['ninja', 'instructeur'] });
-  const med = (await admin.get('/battalions')).data.find((b) => b.name === 'Bataillon médical');
+  const med = (await admin.get('/battalions')).data.find((b) => b.name === cfg.battalionName('medical'));
   const s = await ctx.inst.post('/scouting', { user_id: ctx.v1.id, comment: 'Très bon contrôle', targets: [med.id] });
   assert.equal(s.status, 201);
   // Le commandement (ici l'admin) réétudie puis convoque : le test actif part tout seul.
@@ -178,14 +179,14 @@ test('repérage → convocation → test écrit → correction → bataillon sp�
 });
 
 test('candidature spontanée soumise aux conditions (nature requise)', async () => {
-  const katon = (await ctx.v2.get('/battalions')).data.find((b) => b.name === 'Bataillon Katon');
+  const katon = (await ctx.v2.get('/battalions')).data.find((b) => b.name === cfg.battalionName('katon'));
   assert.equal(katon.eligibility.eligible, false);
   const r = await ctx.v2.post('/applications', { battalion_id: katon.id });
   assert.equal(r.status, 403);
 });
 
 test('mobilisation : tout le bataillon est prévenu, rotation suggérée', async () => {
-  const med = (await admin.get('/battalions')).data.find((b) => b.name === 'Bataillon médical');
+  const med = (await admin.get('/battalions')).data.find((b) => b.name === cfg.battalionName('medical'));
   const op = await admin.post('/operations', { kind: 'guerre', name: 'Opération test', starts_at: new Date(Date.now() + 3600e3).toISOString(), battalion_ids: [med.id] });
   assert.equal(op.status, 201);
   assert.ok(op.data.mobilized >= 1);

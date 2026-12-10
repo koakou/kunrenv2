@@ -1,5 +1,14 @@
 # Journal des versions
 
+## 1.2.0 – décembre 2026
+- Refonte graphique : panneaux en verre, halos de chakra animés, feuilles qui tombent sur l'accueil, transitions entre les pages, apparition au défilement, compteurs animés, boutons lumineux.
+- Chiffres du village sur l'accueil, barre de progression d'XP sur la fiche.
+- Recherche rapide (Ctrl + K ou /) : pages, ninjas, bataillons, cours.
+- Animation de promotion de grade et de nouvelle distinction.
+- Bataillons de départ renommés (noms inventés de style japonais) et repérés par un code interne.
+- Mise en ligne : `netlify.toml` (pages sur Netlify, API relayée), `deploy/` (serveur perso avec HTTPS automatique), en-tête d'IP client configurable.
+- Le kanji du nom du site se règle dans l'administration.
+
 ## 1.1.0 – décembre 2026
 - Nouvel onglet **Administration → Catégories** : grades, natures, voies, spécialités, notes, catégories de cours et types d'opération se gèrent sans code (ajout, renommage propagé aux données, ordre, suppression avec remplacement).
 - Les catégories de cours et les types d'opération ne sont plus figés dans le code. Un type d'opération peut activer le suivi de cible.
