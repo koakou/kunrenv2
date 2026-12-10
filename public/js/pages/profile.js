@@ -5,8 +5,7 @@ import {
 } from '../lib.js';
 import { refreshMe } from '../app.js';
 import { scoutForm, placeForm } from './courses.js';
-import { shinobiCard, rarityOf, RARITIES } from '../card.js';
-import { checkMilestones, reveal } from '../fx.js';
+import { checkMilestones } from '../fx.js';
 
 // Barre de progression vers le grade suivant (repère visuel basé sur l'XP, paliers de 250).
 function xpBar(p) {
@@ -17,8 +16,8 @@ function xpBar(p) {
 function sheet(p, { self }) {
   const s = state.meta.settings;
   return html`
-  <header class="ninja-hero r-${rarityOf(p.grade).key}">
-    <div class="hero-card">${shinobiCard(p, { size: 'l' })}</div>
+  <header class="ninja-hero">
+    ${avatar(p, 84)}
     <div class="grow">
       <p class="eyebrow">${p.roles.length ? p.roles.map((r) => state.meta.roles.find((x) => x.key === r)?.label || r).join(' · ') : 'Visiteur'}${p.status === 'suspendu' ? ' · SUSPENDU' : ''}</p>
       <h1>${p.char_name || p.display_name}</h1>
@@ -118,7 +117,7 @@ export async function view(main, { id }) {
   const s = state.meta.settings;
   const staffTools = can('user.manage') || can('assignment.edit') || can('scouting.write') || can('badge.award') || can('user.notes');
   mount(main, html`<section class="page">
-    <a class="back" href="#/ninjas">← Registre des shinobi</a>
+    <a class="back" href="#/ninjas">← Annuaire</a>
     ${staffTools ? html`<div class="toolbar">
       ${can('user.manage') ? html`<button class="btn small ghost" id="edit">Modifier la fiche</button><button class="btn small ghost" id="roles">Rôles</button><button class="btn small ghost" id="xp">XP</button>` : ''}
       ${can('user.manage') && !p.roles.length ? html`<button class="btn small primary" id="promote">Valider comme ninja</button>` : ''}
@@ -193,55 +192,33 @@ export async function view(main, { id }) {
   };
 }
 
-// ── Registre des shinobi : toutes les cartes, filtres par rareté, nature, bataillon ──
+// ── Annuaire ─────────────────────────────────────────────────────────────
 export async function directory(main, { query }) {
   if (!isNinja()) { const e = new Error('Accès ninja requis'); throw e; }
   const s = state.meta.settings;
   const bats = await api('/battalions');
-  let view = localStorage.getItem('registre-vue') || 'cartes';
   mount(main, html`<section class="page">
-    <header class="page-head"><div><p class="eyebrow">${s.village}</p><h1>Registre des shinobi</h1><p class="muted">Chaque ninja a sa carte. Plus le grade est haut, plus la carte est rare.</p></div>
-      <div class="seg" role="group" aria-label="Affichage"><button type="button" data-view="cartes">Cartes</button><button type="button" data-view="liste">Liste</button></div></header>
-    <div id="collection"></div>
+    <header class="page-head"><div><h1>Annuaire des ninjas</h1><p class="muted">Recherche par nom, bataillon ou nature.</p></div></header>
     <div class="filters">
       <input type="search" id="q" placeholder="Nom…" value="${query.q || ''}">
-      <select id="rar"><option value="">Toutes les raretés</option>${options(RARITIES, '', { value: (r) => r.key, label: (r) => r.label })}</select>
       <select id="bat"><option value="">Tous les bataillons</option>${options(bats, query.bataillon, { value: (b) => b.id, label: (b) => b.name })}</select>
       <select id="nat"><option value="">Toutes les natures</option>${options(s.chakraNatures, query.nature)}</select>
-      <select id="sort"><option value="grade">Trier par grade</option><option value="xp">Trier par XP</option><option value="nom">Trier par nom</option></select>
       ${can('user.manage') ? html`<select id="role"><option value="">Tous les ninjas</option><option value="visiteur">Visiteurs</option>${options(state.meta.roles, '', { value: (r) => r.key, label: (r) => r.label })}</select>
         <label class="check"><input type="checkbox" id="unassigned"><span>Sans bataillon de base</span></label>` : ''}
     </div>
     <div id="res">${raw('<div class="loading"><span class="spinner"></span></div>')}</div></section>`);
-  let t; let users = [];
-  const v = (sel) => { const el = main.querySelector(sel); return el ? (el.type === 'checkbox' ? (el.checked ? '1' : '') : el.value) : ''; };
-  const draw = () => {
-    main.querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === view));
-    const rar = v('#rar'); const sort = v('#sort');
-    const g = s.grades;
-    let list = users.filter((u) => !rar || rarityOf(u.grade).key === rar);
-    list = [...list].sort(sort === 'xp' ? (a, b) => b.xp - a.xp : sort === 'nom' ? (a, b) => (a.char_name || '').localeCompare(b.char_name || '') : (a, b) => g.indexOf(b.grade) - g.indexOf(a.grade) || b.xp - a.xp);
-    const counts = Object.fromEntries(RARITIES.map((r) => [r.key, users.filter((u) => rarityOf(u.grade).key === r.key).length]));
-    mount(main.querySelector('#collection'), html`<div class="rarity-strip">${RARITIES.map((r) => html`<button type="button" class="rar-chip r-${r.key} ${rar === r.key ? 'on' : ''}" data-rar="${r.key}"><b>${counts[r.key]}</b><span>${r.label}</span></button>`)}</div>`);
-    mount(main.querySelector('#res'), list.length ? (view === 'cartes'
-      ? html`<p class="muted small">${list.length} carte(s)</p><div class="card-grid">${list.map((u) => shinobiCard(u, { href: `#/ninjas/${u.id}` }))}</div>`
-      : html`<p class="muted small">${list.length} résultat(s)</p><div class="ninja-grid">${list.map((u) => html`<a class="ninja-card" href="#/ninjas/${u.id}">
-      ${avatar(u, 48)}<div><b>${u.char_name || u.display_name}</b><small>${u.grade || (u.roles.length ? '' : 'Visiteur')}${u.clan ? ' · ' + u.clan : ''}</small>
-      <div class="row wrap">${natures(u.chakra)}</div><small class="muted clamp">${u.battalions || 'Sans bataillon'}</small></div><span class="xp">${u.xp} XP</span></a>`)}</div>`)
-      : empty('Aucun ninja trouvé.'));
-    reveal(main);
-  };
+  let t;
   const load = async () => {
     const p = new URLSearchParams();
+    const v = (sel) => { const el = main.querySelector(sel); return el ? (el.type === 'checkbox' ? (el.checked ? '1' : '') : el.value) : ''; };
     if (v('#q')) p.set('q', v('#q')); if (v('#bat')) p.set('battalion', v('#bat')); if (v('#nat')) p.set('chakra', v('#nat'));
     if (v('#role')) p.set('role', v('#role')); if (v('#unassigned')) p.set('unassigned', '1');
-    users = await api('/users?' + p);
-    draw();
+    const users = await api('/users?' + p);
+    mount(main.querySelector('#res'), users.length ? html`<p class="muted small">${users.length} résultat(s)</p><div class="ninja-grid">${users.map((u) => html`<a class="ninja-card" href="#/ninjas/${u.id}">
+      ${avatar(u, 48)}<div><b>${u.char_name || u.display_name}</b><small>${u.grade || (u.roles.length ? '' : 'Visiteur')}${u.clan ? ' · ' + u.clan : ''}</small>
+      <div class="row wrap">${natures(u.chakra)}</div><small class="muted clamp">${u.battalions || 'Sans bataillon'}</small></div><span class="xp">${u.xp} XP</span></a>`)}</div>` : empty('Aucun ninja trouvé.'));
   };
-  main.querySelectorAll('#q, #bat, #nat, #role, #unassigned').forEach((el) => el.addEventListener('input', () => { clearTimeout(t); t = setTimeout(load, 250); }));
-  main.querySelectorAll('#rar, #sort').forEach((el) => el.addEventListener('input', draw));
-  on(main, 'click', '[data-view]', (e, b) => { view = b.dataset.view; localStorage.setItem('registre-vue', view); draw(); });
-  on(main, 'click', '[data-rar]', (e, b) => { const sel = main.querySelector('#rar'); sel.value = sel.value === b.dataset.rar ? '' : b.dataset.rar; draw(); });
+  main.querySelectorAll('.filters input, .filters select').forEach((el) => el.addEventListener('input', () => { clearTimeout(t); t = setTimeout(load, 250); }));
   load();
 }
 export { userLink };

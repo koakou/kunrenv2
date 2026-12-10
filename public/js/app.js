@@ -11,7 +11,6 @@ import * as operations from './pages/operations.js';
 import * as squads from './pages/squads.js';
 import * as admin from './pages/admin.js';
 import * as misc from './pages/misc.js';
-import { enableTilt } from './card.js';
 import { reveal, checkMilestones } from './fx.js';
 import { initPalette } from './palette.js';
 
@@ -73,7 +72,7 @@ function navGroups() {
       mine.push({ href: '#/candidatures', icon: '志', label: 'Candidatures', key: 'candidatures' });
       mine.push({ href: '#/operations', icon: '戦', label: 'Opérations', key: 'operations' });
       mine.push({ href: '#/escouades', icon: '班', label: 'Escouades', key: 'escouades' });
-      mine.push({ href: '#/ninjas', icon: '札', label: 'Registre des shinobi', key: 'ninjas' });
+      mine.push({ href: '#/ninjas', icon: '名', label: 'Annuaire', key: 'ninjas' });
     }
     g.push({ title: 'Mon espace', items: mine });
     const staff = [];
@@ -193,7 +192,6 @@ async function pollUnread() {
   }
   renderShell();
   window.addEventListener('hashchange', route);
-  enableTilt(document);
   initPalette(() => navGroups().flatMap((g) => g.items).map((i) => ({ icon: i.icon, label: i.label, href: i.href })));
   route();
   setInterval(pollUnread, 60000);

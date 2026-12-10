@@ -1,4 +1,3 @@
-import { shinobiCard } from '../card.js';
 import { leaves } from '../fx.js';
 import { api, state, html, mount, isNinja, fmtDateTime, fmtDate, fmtTime, batTag, status, empty, nl2br, ago, toast, fail, on } from '../lib.js';
 
@@ -13,7 +12,6 @@ export async function render(main) {
   const [events, bats, dash, board] = await Promise.all([
     api('/events?kind=cours'), api('/battalions'), me ? api('/me/dashboard') : null, api('/leaderboard').catch(() => ({ ninjas: [] })),
   ]);
-  const elite = board.ninjas.slice(0, 3);
   const next = events.filter((e) => e.status === 'prevu').slice(0, 6);
   let cta;
   if (!me) cta = html`<p>Connecte-toi, crée ta fiche, et rejoins l'armée de ${s.village}.</p><div class="row"><a class="btn primary" href="#/connexion">Se connecter</a><a class="btn ghost" href="#/cours">Voir les cours ouverts</a></div>`;
@@ -43,10 +41,7 @@ export async function render(main) {
     <div><b data-count="${next.length}">${next.length}</b><small>cours à venir</small></div>
     <div><b data-count="${board.ninjas.reduce((a, n) => a + (n.xp || 0), 0)}">0</b><small>XP gagnée par le village</small></div>
   </section>
-  ${elite.length ? html`<section class="elite">
-    <header class="section-head"><h2>L'élite du village</h2><a href="#/classement">Classement complet</a></header>
-    <div class="elite-fan">${elite.map((n, i) => html`<div class="fan-slot f${i}">${shinobiCard(n, { href: me ? `#/ninjas/${n.id}` : null })}<span class="fan-rank">${['一', '二', '三'][i]}</span></div>`)}</div>
-  </section>` : ''}
+
 
   ${dash && dash.mobilizations.some((m) => m.response === 'en_attente') ? html`
   <section class="alert-war">

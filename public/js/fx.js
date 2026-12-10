@@ -1,7 +1,6 @@
 // Effets visuels : feuilles qui tombent, apparition au défilement, compteurs animés,
 // célébration de promotion ou de distinction. Tout se coupe si l'utilisateur limite les animations.
 import { state, html, raw, mount, esc } from './lib.js';
-import { shinobiCard } from './card.js';
 
 export const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -47,7 +46,7 @@ export function reveal(root) {
     for (const e of entries) if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); if (e.target.dataset.count != null) countUp(e.target); }
   }, { rootMargin: '0px 0px -40px 0px' });
   let i = 0;
-  root.querySelectorAll('.card, .stat, .bat-card, .course-card, .sc, .ninja-card, .op-card, .event-card, [data-count]').forEach((el) => {
+  root.querySelectorAll('.card, .stat, .bat-card, .course-card, .ninja-card, .op-card, .event-card, [data-count]').forEach((el) => {
     if (el.classList.contains('rv')) return;
     el.classList.add('rv'); el.style.setProperty('--d', `${Math.min(i++, 12) * 40}ms`); io.observe(el);
   });
@@ -85,7 +84,7 @@ export function checkMilestones(profile) {
   if (!seen) return; // première visite : on mémorise sans fêter
   const grades = state.meta.settings.grades;
   if (now.grade && seen.grade !== now.grade && grades.indexOf(now.grade) > grades.indexOf(seen.grade)) {
-    celebrate({ title: `Promotion : ${now.grade}`, subtitle: 'Le village reconnaît ta valeur', card: shinobiCard(profile, { size: 'l' }) });
+    celebrate({ title: `Promotion : ${now.grade}`, subtitle: 'Le village reconnaît ta valeur', icon: '⬆' });
     return;
   }
   const fresh = (profile.badges || []).filter((b) => !seen.badges.includes(b.id));
