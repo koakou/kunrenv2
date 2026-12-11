@@ -49,6 +49,7 @@ function loadUser(id) {
   u.specialties = parse(u.specialties, []);
   u.ledBattalions = all("SELECT id FROM battalions WHERE chief_id = ? AND status = 'actif'", id).map((b) => b.id);
   u.battalions = activeBattalions(id).map((b) => b.id);
+  u.poles = all('SELECT p.id, p.key, p.space, p.name, m.rank FROM pole_members m JOIN poles p ON p.id = m.pole_id WHERE m.user_id = ? ORDER BY p.position', id);
   delete u.password_hash;
   return u;
 }

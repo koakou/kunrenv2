@@ -176,6 +176,60 @@ CREATE TABLE IF NOT EXISTS audit (
   id INTEGER PRIMARY KEY, actor_id INTEGER, actor_name TEXT, action TEXT NOT NULL,
   target TEXT, details TEXT, at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- Pôles (diplomatie, administration, recrutement…) : membres avec un rang, activité, documents
+CREATE TABLE IF NOT EXISTS poles (
+  id INTEGER PRIMARY KEY, key TEXT NOT NULL UNIQUE, space TEXT NOT NULL DEFAULT 'diplomatie',
+  name TEXT NOT NULL, icon TEXT, color TEXT, description TEXT,
+  visibility TEXT NOT NULL DEFAULT 'public',       -- public | prive (visible des seuls membres)
+  position INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS pole_members (
+  pole_id INTEGER NOT NULL REFERENCES poles(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  rank TEXT NOT NULL DEFAULT 'membre',             -- responsable | adjoint | membre
+  title TEXT, joined_at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (pole_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS pole_activity (
+  id INTEGER PRIMARY KEY, pole_id INTEGER REFERENCES poles(id) ON DELETE CASCADE,   -- vide = fil général de l'espace
+  space TEXT NOT NULL DEFAULT 'diplomatie',
+  user_id INTEGER REFERENCES users(id) ON DELETE SET NULL, kind TEXT NOT NULL DEFAULT 'rapport',
+  text TEXT NOT NULL, at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_pole_activity ON pole_activity(pole_id, id);
+CREATE TABLE IF NOT EXISTS pole_docs (
+  id INTEGER PRIMARY KEY, pole_id INTEGER NOT NULL REFERENCES poles(id) ON DELETE CASCADE,
+  title TEXT NOT NULL, body TEXT, access TEXT NOT NULL DEFAULT 'membres',   -- membres | cadres
+  author_id INTEGER REFERENCES users(id) ON DELETE SET NULL, updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+-- Trésorerie du village : un mouvement = une entrée (+) ou une sortie (−) en ryô
+CREATE TABLE IF NOT EXISTS treasury (
+  id INTEGER PRIMARY KEY, amount INTEGER NOT NULL, label TEXT NOT NULL, category TEXT,
+  pole_id INTEGER REFERENCES poles(id) ON DELETE SET NULL, author_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  at TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+-- Relations diplomatiques avec les autres villages
+CREATE TABLE IF NOT EXISTS relations (
+  id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, leader TEXT, status TEXT NOT NULL DEFAULT 'neutre',
+  summary TEXT, updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+-- Messagerie : conversations privées, et un salon par pôle (pole_id)
+CREATE TABLE IF NOT EXISTS conversations (
+  id INTEGER PRIMARY KEY, subject TEXT, pole_id INTEGER UNIQUE REFERENCES poles(id) ON DELETE CASCADE,
+  space TEXT UNIQUE,                                 -- salon général d'un espace (ex. diplomatie)
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')), last_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS conversation_members (
+  conversation_id INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  last_read_id INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (conversation_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS messages (
+  id INTEGER PRIMARY KEY, conversation_id INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+  user_id INTEGER REFERENCES users(id) ON DELETE SET NULL, body TEXT NOT NULL, at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_messages ON messages(conversation_id, id);
 `;
 db.exec(SCHEMA);
 
@@ -187,7 +241,7 @@ function addColumn(table, column, type) {
   const cols = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
   if (!cols.includes(column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
 }
-// (aucune migration pour l'instant)
+addColumn('users', 'last_seen_at', 'TEXT');   // activité en temps réel (pôles, annuaire)
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 const stmtCache = new Map();
@@ -210,6 +264,8 @@ const DEFAULT_SETTINGS = {
   siteName: cfg.siteName,
   siteKanji: cfg.siteKanji,
   village: cfg.village,
+  kage: cfg.kage,
+  treasuryCategories: ['Missions', 'Impôts et taxes', 'Salaires', 'Équipement', 'Diplomatie', 'Dons', 'Autre'],
   grades: cfg.grades,
   chakraNatures: cfg.chakraNatures,
   specialties: cfg.specialties,
@@ -252,7 +308,24 @@ function seed() {
   if (!get('SELECT 1 AS x FROM role_permissions LIMIT 1')) {
     for (const [role, perms] of Object.entries(DEFAULT_ROLE_PERMS)) for (const p of perms) run('INSERT OR IGNORE INTO role_permissions(role, perm) VALUES (?, ?)', role, p);
   }
+  // Droits ajoutés en v1.3 (pôles, trésorerie, diplomatie) : une seule fois, pour ne pas écraser la matrice réglée à la main
+  if ((getSetting('permsVersion') || 1) < 2) {
+    const { PERMS_V2 } = require('./perms');
+    for (const [role, perms] of Object.entries(PERMS_V2)) for (const p of perms) run('INSERT OR IGNORE INTO role_permissions(role, perm) VALUES (?, ?)', role, p);
+    setSetting('permsVersion', 2);
+  }
   if (!get('SELECT 1 AS x FROM clans LIMIT 1')) for (const c of cfg.defaultClans) run('INSERT INTO clans(name, gifts) VALUES (?, ?)', c.name, c.gifts);
+  // Lore Zenkai : clans absents du serveur retirés s'ils ne sont portés par personne, clans manquants ajoutés
+  for (const name of cfg.removedClans || []) run('DELETE FROM clans WHERE name = ? AND id NOT IN (SELECT clan_id FROM users WHERE clan_id IS NOT NULL)', name);
+  for (const c of cfg.defaultClans) if (!get('SELECT 1 AS x FROM clans WHERE name = ?', c.name)) run('INSERT INTO clans(name, gifts) VALUES (?, ?)', c.name, c.gifts);
+  if (!get('SELECT 1 AS x FROM poles LIMIT 1')) {
+    cfg.defaultPoles.forEach((p, i) => {
+      const r = run('INSERT INTO poles(key, space, name, icon, color, description, position) VALUES (?,?,?,?,?,?,?)', p.key, p.space, p.name, p.icon, p.color, p.description, i);
+      run('INSERT INTO conversations(subject, pole_id) VALUES (?, ?)', p.name, r.id);
+    });
+  }
+  if (!get("SELECT 1 AS x FROM conversations WHERE space = 'diplomatie'")) run("INSERT INTO conversations(subject, space) VALUES ('Diplomatie : salon général', 'diplomatie')");
+  if (!get('SELECT 1 AS x FROM relations LIMIT 1')) for (const n of cfg.defaultRelations) run('INSERT INTO relations(name) VALUES (?)', n);
   if (!get('SELECT 1 AS x FROM battalions LIMIT 1')) {
     for (const b of cfg.defaultBattalions) {
       run('INSERT INTO battalions(name, kind, description, color, visibility, req_chakra, conditions) VALUES (?,?,?,?,?,?,?)',

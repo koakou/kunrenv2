@@ -12,6 +12,8 @@ module.exports = {
   // Kanji du nom : le premier caractère sert de sceau (logo), le mot entier s'affiche sur l'accueil
   siteKanji: '訓練',
   village: 'Konoha',
+  // Dirigeant actuel affiché sur l'accueil (vide = rien d'affiché). Se change dans Administration > Réglages.
+  kage: '',
 
   // ⚠ À REMPLIR : grades du RP, du plus bas au plus haut
   grades: ['Étudiant', 'Genin', 'Genin confirmé', 'Chunin', 'Konin', 'TKJ', 'Jonin', 'Commandant Jonin', 'Kage'],
@@ -62,12 +64,23 @@ module.exports = {
     { code: 'repli', name: 'Kasumi – fumigènes et repli', kind: 'special', color: '#5d6d7e', description: 'Kasumi (霞), la brume. Fumigènes, murs et organisation des replis militaires.' },
   ],
 
+  // Clans de Konoha dans le lore Zenkai (app Zenkai > Lore). Modifiables dans Administration > Clans.
   defaultClans: [
-    { name: 'Uchiha', gifts: 'Sharingan' }, { name: 'Hyûga', gifts: 'Byakugan' },
-    { name: 'Nara', gifts: 'Manipulation des ombres' }, { name: 'Yamanaka', gifts: 'Techniques mentales' },
-    { name: 'Akimichi', gifts: 'Expansion corporelle' }, { name: 'Aburame', gifts: 'Insectes' },
-    { name: 'Inuzuka', gifts: 'Compagnons ninken' }, { name: 'Senju', gifts: 'Vitalité' },
-    { name: 'Sans clan', gifts: '' },
+    { name: 'Uchiha', gifts: 'Sharingan' }, { name: 'Senju', gifts: 'Vitalité hors du commun' },
+    { name: 'Nara', gifts: 'Manipulation des ombres' }, { name: 'Hyûga', gifts: 'Byakugan' },
+    { name: 'Akimichi', gifts: 'Expansion corporelle' }, { name: 'Sans clan', gifts: '' },
   ],
+  // Clans retirés car absents du lore Zenkai (supprimés des bases existantes s'ils ne sont portés par personne)
+  removedClans: ['Yamanaka', 'Aburame', 'Inuzuka'],
+
+  // Espace Diplomatie : un sous-site à part, avec ses propres accès (les accès instructeur ou chef n'y donnent pas droit).
+  // On y entre en étant membre d'un de ses pôles, ou avec le droit « Accéder à l'espace Diplomatie ».
+  defaultPoles: [
+    { key: 'formation-diplomatique', space: 'diplomatie', name: 'Formation diplomatique', icon: '礼', color: '#8e44ad', description: 'Former les futurs émissaires : protocole, négociation, connaissance des villages.' },
+    { key: 'administration', space: 'diplomatie', name: 'Administration', icon: '政', color: '#b9770e', description: 'Registres, suivi des membres et trésorerie de la diplomatie.' },
+    { key: 'recrutement', space: 'diplomatie', name: 'Recrutement', icon: '募', color: '#1e8449', description: 'Accueil et sélection des futurs diplomates.' },
+  ],
+  // Villages suivis par la diplomatie : statut neutre au départ, dirigeants et notes à remplir sur le site.
+  defaultRelations: ['Suna', 'Kiri', 'Kumo', 'Iwa', 'Ame'],
 };
 module.exports.battalionName = battalionName;

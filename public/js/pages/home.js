@@ -28,7 +28,7 @@ export async function render(main) {
   <section class="hero">
     <canvas class="hero-leaves" aria-hidden="true"></canvas>
     <div class="hero-text">
-      <p class="eyebrow">${s.village} · Armée du village</p>
+      <p class="eyebrow">${s.village} · Armée du village${s.kage ? html` · Sous l'autorité de ${s.kage}` : ''}</p>
       <h1>${s.siteName}${s.siteKanji ? html`<span class="kanji">${s.siteKanji}</span>` : ''}</h1>
       <p class="lead">${s.welcomeText}</p>
       ${steps(me)}

@@ -1,5 +1,15 @@
 # Journal des versions
 
+## 1.3.0 – décembre 2026
+- **Espace Diplomatie**, séparé de Kunren avec ses propres accès (les rôles instructeur, chef, etc. n'y donnent pas accès) : pôles Formation diplomatique, Administration et Recrutement, membres classés par rang (responsable, adjoint, membre), présence et activité en direct, documents réservés aux membres ou aux cadres.
+- Relations avec les villages (Suna, Kiri, Kumo, Iwa, Ame) : statut, dirigeant, notes, historique des changements.
+- Trésorerie : solde, entrées et sorties du mois, répartition par catégorie, journal des mouvements.
+- Page Pouvoirs : qui peut faire quoi dans l'espace.
+- Messagerie : conversations privées, salon de chaque pôle et salon général de la diplomatie, compteur de non-lus.
+- Clans alignés sur le lore Zenkai (Yamanaka, Inuzuka et Aburame retirés s'ils ne sont pas utilisés).
+- Dirigeant actuel du village réglable dans Administration → Réglages (affiché sur l'accueil s'il est renseigné).
+- Recherche rapide plus sobre : quelques raccourcis au départ, résultats regroupés par type. Barres de défilement fines aux couleurs du site.
+
 ## 1.2.0 – décembre 2026
 - Refonte graphique : panneaux en verre, halos de chakra animés, feuilles qui tombent sur l'accueil, transitions entre les pages, apparition au défilement, compteurs animés, boutons lumineux.
 - Chiffres du village sur l'accueil, barre de progression d'XP sur la fiche.

@@ -292,3 +292,61 @@ test('calendrier .ics et exports CSV', async () => {
   const csv = await fetch(base + '/api/admin/export/ninjas.csv', { headers: { cookie: '' } });
   assert.equal(csv.status, 401);
 });
+
+test('espace Diplomatie : séparé des accès de Kunren', async () => {
+  // Un instructeur de Kunren n'entre pas dans la diplomatie
+  assert.equal((await ctx.inst.get('/spaces/diplomatie')).status, 403);
+  assert.equal((await ctx.inst.get('/treasury')).status, 403);
+  assert.equal((await ctx.inst.get('/relations')).status, 403);
+  // L'admin voit les 3 pôles et nomme un responsable à l'Administration
+  const sp = await admin.get('/spaces/diplomatie');
+  assert.equal(sp.status, 200);
+  assert.deepEqual(sp.data.poles.map((p) => p.key).sort(), ['administration', 'formation-diplomatique', 'recrutement']);
+  ctx.dip = await register('diplomate1');
+  assert.equal((await ctx.dip.get('/spaces/diplomatie')).status, 403);
+  assert.equal((await admin.post('/poles/administration/members', { user_id: ctx.dip.id, rank: 'responsable' })).status, 201);
+  const me = await ctx.dip.get('/meta');
+  assert.deepEqual(me.data.me.spaces, ['diplomatie']);
+  const mine = await ctx.dip.get('/spaces/diplomatie');
+  assert.equal(mine.status, 200);
+  assert.ok(mine.data.access.treasuryWrite && mine.data.access.relationsEdit);
+  // Un simple membre de la Formation ne voit pas l'intérieur de l'Administration ni ses documents réservés
+  ctx.dip2 = await register('diplomate2');
+  assert.equal((await ctx.dip.post('/poles/administration/docs', { title: 'Procédure cadres', access: 'cadres' })).status, 201);
+  assert.equal((await admin.post('/poles/formation-diplomatique/members', { user_id: ctx.dip2.id })).status, 201);
+  const adm = await ctx.dip2.get('/poles/administration');
+  assert.equal(adm.status, 200);
+  assert.equal(adm.data.activity, undefined);
+  assert.equal((await ctx.dip2.get('/treasury')).status, 403);
+  // Un adjoint ne peut pas nommer de cadre
+  assert.equal((await ctx.dip.post('/poles/administration/members', { user_id: ctx.dip2.id, rank: 'adjoint' })).status, 201);
+  assert.equal((await ctx.dip2.post('/poles/administration/members', { user_id: ctx.v1.id, rank: 'responsable' })).status, 403);
+});
+
+test('trésorerie, relations et activité en direct', async () => {
+  assert.equal((await ctx.dip.post('/treasury', { amount: 5000, label: 'Mission d\'escorte', category: 'Missions' })).status, 201);
+  assert.equal((await ctx.dip.post('/treasury', { amount: -1200, label: 'Cadeaux à l\'ambassade', category: 'Diplomatie' })).status, 201);
+  assert.equal((await ctx.dip.post('/treasury', { amount: 0, label: 'rien' })).status, 400);
+  const t = await ctx.dip.get('/treasury');
+  assert.equal(t.data.balance, 3800);
+  const rel = (await ctx.dip.get('/relations')).data.relations.find((r) => r.name === 'Suna');
+  assert.equal((await ctx.dip.patch(`/relations/${rel.id}`, { status: 'allie', leader: 'À préciser' })).status, 200);
+  const live = await ctx.dip.get('/spaces/diplomatie/live');
+  assert.ok(live.data.activity.some((a) => a.text.includes('Suna')));
+  assert.ok(live.data.activity.some((a) => a.text.includes('Trésorerie')));
+  assert.ok(live.data.members.some((m) => m.id === ctx.dip.id && m.online));
+});
+
+test('messagerie : privée et salons de l\'espace', async () => {
+  const c = await ctx.dip.post('/messages', { user_ids: [ctx.dip2.id], subject: 'Ambassade de Suna', body: 'On prépare la visite ?' });
+  assert.equal(c.status, 201);
+  assert.equal((await ctx.dip2.get('/messages/unread')).data.unread >= 1, true);
+  const conv = await ctx.dip2.get(`/messages/${c.data.id}`);
+  assert.equal(conv.data.messages.length, 1);
+  assert.equal((await ctx.dip2.post(`/messages/${c.data.id}`, { body: 'Oui, demain.' })).status, 201);
+  // Un ninja extérieur ne lit ni la conversation, ni le salon de l'espace
+  assert.equal((await ctx.v1.get(`/messages/${c.data.id}`)).status, 404);
+  const salon = (await ctx.dip.get('/spaces/diplomatie')).data.salon_id;
+  assert.equal((await ctx.dip.post(`/messages/${salon}`, { body: 'Bienvenue à tous.' })).status, 201);
+  assert.equal((await ctx.inst.get(`/messages/${salon}`)).status, 404);
+});

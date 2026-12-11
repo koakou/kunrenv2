@@ -3,7 +3,7 @@ require('./src/env').load();
 if (process.argv.includes('--demo')) process.env.SEED_DEMO = 'true';
 const path = require('path');
 const express = require('express');
-const { seed, getSetting } = require('./src/db');
+const { seed, getSetting, run } = require('./src/db');
 const core = require('./src/core');
 
 seed();
@@ -57,6 +57,10 @@ app.use((req, res, next) => {
   req.cookies = cookies(req);
   req.user = core.sessionUser(req.cookies.kunren_session);
   if (req.user && req.user.status === 'suspendu' && !req.path.startsWith('/api/auth')) req.user = null;
+  // Activité en temps réel : on note la dernière action (au plus une écriture par minute et par compte)
+  if (req.user && req.path.startsWith('/api') && (!req.user.last_seen_at || Date.now() - Date.parse(req.user.last_seen_at.replace(' ', 'T') + 'Z') > 60000)) {
+    run("UPDATE users SET last_seen_at = datetime('now') WHERE id = ?", req.user.id);
+  }
   next();
 });
 
@@ -84,6 +88,8 @@ app.use('/api', require('./src/routes/recruitment'));
 app.use('/api', require('./src/routes/operations'));
 app.use('/api', require('./src/routes/squads'));
 app.use('/api', require('./src/routes/comms'));
+app.use('/api', require('./src/routes/poles'));
+app.use('/api', require('./src/routes/messages'));
 app.use('/api/admin', require('./src/routes/admin'));
 app.get('/calendar/:token.ics', require('./src/routes/events').ics);
 app.get('/healthz', (req, res) => res.json({ ok: true }));

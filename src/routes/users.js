@@ -6,12 +6,17 @@ const core = require('../core');
 const { ROLES, PERMS } = require('../perms');
 const { h, needAuth, needNinja, needPerm, str, int, HttpError } = require('../http');
 
-const PUBLIC_SETTINGS = ['siteName', 'siteKanji', 'village', 'grades', 'chakraNatures', 'specialties', 'paths', 'secondNatureMinGrade', 'evalScale', 'courseCategories', 'operationKinds', 'allowSelfRegister', 'maintenance', 'maintenanceMessage', 'welcomeText', 'testCorrector', 'maxSpecialPerNinja'];
+const PUBLIC_SETTINGS = ['siteName', 'siteKanji', 'village', 'grades', 'chakraNatures', 'specialties', 'paths', 'secondNatureMinGrade', 'evalScale', 'kage', 'treasuryCategories', 'courseCategories', 'operationKinds', 'allowSelfRegister', 'maintenance', 'maintenanceMessage', 'welcomeText', 'testCorrector', 'maxSpecialPerNinja'];
 
 router.get('/meta', (req, res) => {
   const s = allSettings();
   const settings = Object.fromEntries(PUBLIC_SETTINGS.map((k) => [k, s[k]]));
-  const me = req.user ? { ...req.user, unread: get('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND read_at IS NULL', req.user.id).n } : null;
+  const me = req.user ? {
+    ...req.user,
+    unread: get('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND read_at IS NULL', req.user.id).n,
+    unreadMessages: require('./messages').unreadCount(req.user),
+    spaces: require('./poles').spaceAccess(req.user).enter ? ['diplomatie'] : [],
+  } : null;
   res.json({ settings, roles: ROLES, perms: PERMS, me, clans: all('SELECT id, name, gifts FROM clans ORDER BY name') });
 });
 

@@ -11,6 +11,8 @@ import * as operations from './pages/operations.js';
 import * as squads from './pages/squads.js';
 import * as admin from './pages/admin.js';
 import * as misc from './pages/misc.js';
+import * as dip from './pages/diplomatie.js';
+import * as msg from './pages/messages.js';
 import { reveal, checkMilestones } from './fx.js';
 import { initPalette } from './palette.js';
 
@@ -40,6 +42,13 @@ const ROUTES = [
   ['classement', misc.leaderboard],
   ['notifications', misc.notifications],
   ['annonces', misc.announcements],
+  ['diplomatie', dip.overview],
+  ['diplomatie/poles/:key', dip.pole],
+  ['diplomatie/relations', dip.relations],
+  ['diplomatie/tresorerie', dip.treasury],
+  ['diplomatie/pouvoirs', dip.powers],
+  ['messages', msg.inbox],
+  ['messages/:id', msg.conversation],
   ['admin', admin.render],
   ['admin/:tab', admin.render],
 ];
@@ -74,7 +83,9 @@ function navGroups() {
       mine.push({ href: '#/escouades', icon: '班', label: 'Escouades', key: 'escouades' });
       mine.push({ href: '#/ninjas', icon: '名', label: 'Annuaire', key: 'ninjas' });
     }
+    if (isNinja() || (me.spaces || []).length) mine.push({ href: '#/messages', icon: '文', label: 'Messagerie', key: 'messages', badge: me.unreadMessages });
     g.push({ title: 'Mon espace', items: mine });
+    if ((me.spaces || []).includes('diplomatie')) g.push({ title: 'Espaces', items: [{ href: '#/diplomatie', icon: '和', label: 'Diplomatie', key: 'diplomatie' }] });
     const staff = [];
     if (can('event.create') || leads().length || can('attendance.manage')) staff.push({ href: '#/studio', icon: '師', label: 'Studio instructeur', key: 'studio' });
     if (can('scouting.write') || can('scouting.review')) staff.push({ href: '#/reperage', icon: '眼', label: 'Parchemin de repérage', key: 'reperage' });
@@ -88,16 +99,40 @@ function navGroups() {
   return g;
 }
 
+// ── Menu de l'espace Diplomatie (sous-site séparé) ──────────────────────
+function spaceGroups() {
+  const d = state.dip; const a = (d && d.access) || {};
+  const g = [{ title: null, items: [{ href: '#/', icon: '←', label: 'Retour à Kunren', key: '__back' }] }];
+  g.push({ title: 'Diplomatie', items: [
+    { href: '#/diplomatie', icon: '和', label: "Vue d'ensemble", key: 'diplomatie' },
+    { href: '#/diplomatie/relations', icon: '盟', label: 'Relations', key: 'diplomatie/relations' },
+    ...(a.treasury ? [{ href: '#/diplomatie/tresorerie', icon: '両', label: 'Trésorerie', key: 'diplomatie/tresorerie' }] : []),
+    { href: '#/diplomatie/pouvoirs', icon: '権', label: 'Pouvoirs', key: 'diplomatie/pouvoirs' },
+    { href: '#/messages', icon: '文', label: 'Messagerie', key: 'messages', badge: state.me && state.me.unreadMessages },
+  ] });
+  const poles = ((d && d.poles) || []).filter((p) => p.see);
+  if (poles.length) g.push({ title: 'Pôles', items: poles.map((p) => ({ href: `#/diplomatie/poles/${p.key}`, icon: p.icon || '◆', label: p.name, key: `diplomatie/poles/${p.key}` })) });
+  return g;
+}
+const inSpace = () => /^#\/diplomatie(\/|$)/.test(location.hash);
+function navKey() {
+  const parts = location.hash.replace(/^#\/?/, '').split('?')[0].split('/');
+  if (parts[0] !== 'diplomatie') return parts[0];
+  return parts.slice(0, parts[1] === 'poles' ? 3 : 2).join('/');
+}
+
 function layout() {
   const me = state.me; const s = state.meta.settings;
-  const groups = navGroups();
-  const current = location.hash.replace(/^#\/?/, '').split('/')[0];
-  const bottom = [groups[0].items[0], groups[0].items[1], groups[0].items[3], me ? { href: '#/fiche', icon: '忍', label: 'Ma fiche', key: 'fiche' } : { href: '#/connexion', icon: '入', label: 'Connexion', key: 'connexion' }];
+  const space = inSpace() && state.dip;
+  const groups = space ? spaceGroups() : navGroups();
+  const current = navKey();
+  const bottom = space ? [groups[0].items[0], ...groups[1].items.slice(0, 3)] : [groups[0].items[0], groups[0].items[1], groups[0].items[3], me ? { href: '#/fiche', icon: '忍', label: 'Ma fiche', key: 'fiche' } : { href: '#/connexion', icon: '入', label: 'Connexion', key: 'connexion' }];
   return html`
   <a class="skip" href="#main">Aller au contenu</a>
   <header class="topbar">
     <button class="icon-btn menu-btn" id="menu-btn" aria-label="Menu">☰</button>
-    <a class="brand" href="#/"><span class="seal">${[...(s.siteKanji || s.siteName)][0]}</span><span><b>${s.siteName.toUpperCase()}</b><small>Les bataillons de ${s.village}</small></span></a>
+    ${space ? html`<a class="brand" href="#/diplomatie"><span class="seal">和</span><span><b>DIPLOMATIE</b><small>${s.siteName} · ${s.village}</small></span></a>`
+    : html`<a class="brand" href="#/"><span class="seal">${[...(s.siteKanji || s.siteName)][0]}</span><span><b>${s.siteName.toUpperCase()}</b><small>Les bataillons de ${s.village}</small></span></a>`}
     <button class="search-btn" data-palette type="button" aria-label="Recherche rapide"><span>⌕</span><span class="search-label">Rechercher…</span><kbd>Ctrl K</kbd></button>
     <div class="top-actions">
       <button class="icon-btn" id="theme-btn" aria-label="Changer de thème" title="Clair / sombre">☾</button>
@@ -109,14 +144,14 @@ function layout() {
   </header>
   <aside class="sidebar" id="sidebar">
     ${groups.map((gr) => html`<nav class="nav-group">${gr.title ? html`<h3>${gr.title}</h3>` : ''}
-      ${gr.items.map((i) => html`<a href="${i.href}" class="${i.key === current ? 'on' : ''}"><span class="ico">${i.icon}</span>${i.label}</a>`)}</nav>`)}
+      ${gr.items.map((i) => html`<a href="${i.href}" data-key="${i.key}" class="${i.key === current ? 'on' : ''}"><span class="ico">${i.icon}</span>${i.label}${i.badge ? html`<span class="nav-badge">${i.badge > 99 ? '99+' : i.badge}</span>` : ''}</a>`)}</nav>`)}
     ${me ? html`<button class="nav-logout" id="logout-btn">Se déconnecter</button>` : ''}
     <p class="side-foot">${s.siteName} · ${s.village}</p>
   </aside>
   ${s.maintenance ? html`<div class="maint-banner">Mode maintenance actif : ${s.maintenanceMessage}</div>` : ''}
   <main id="main" tabindex="-1"></main>
   <nav class="bottom-nav" aria-label="Navigation">
-    ${bottom.map((i) => html`<a href="${i.href}" class="${i.key === current ? 'on' : ''}"><span>${i.icon}</span>${i.label}</a>`)}
+    ${bottom.map((i) => html`<a href="${i.href}" data-key="${i.key}" class="${i.key === current ? 'on' : ''}"><span>${i.icon}</span>${i.label}</a>`)}
   </nav>`;
 }
 
@@ -127,8 +162,11 @@ async function loadMeta() {
 }
 export async function refreshMe() { await loadMeta(); renderShell(); }
 
+let shellSpace = null;
 function renderShell() {
   const app = document.getElementById('app');
+  shellSpace = inSpace() && state.dip ? 'diplomatie' : '';
+  document.body.dataset.space = shellSpace;
   const oldMain = document.getElementById('main');
   mount(app, layout());
   // On garde la page en cours (et ses écouteurs) : seul le cadre (menu, profil) est redessiné.
@@ -148,11 +186,13 @@ export async function route() {
   document.body.classList.remove('nav-open');
   const path = location.hash.replace(/^#\/?/, '').split('?')[0];
   const query = Object.fromEntries(new URLSearchParams(location.hash.split('?')[1] || ''));
-  const current = path.split('/')[0];
-  document.querySelectorAll('.sidebar a, .bottom-nav a').forEach((a) => {
-    const k = a.getAttribute('href').replace(/^#\/?/, '').split('/')[0];
-    a.classList.toggle('on', k === current);
-  });
+  if (inSpace() && state.me) {
+    try { await dip.loadSpace(); } catch { state.dip = null; }
+    if (id !== renderId) return;
+  }
+  if ((inSpace() && state.dip ? 'diplomatie' : '') !== shellSpace) renderShell();
+  const current = navKey();
+  document.querySelectorAll('.sidebar a, .bottom-nav a').forEach((a) => a.classList.toggle('on', a.dataset.key === current));
   const main = document.getElementById('main');
   const m = match(path);
   if (!m) { mount(main, html`<section class="page"><h1>Page introuvable</h1><p><a href="#/">Retour à l'accueil</a></p></section>`); return; }
@@ -182,6 +222,19 @@ async function pollUnread() {
       if (bell) bell.innerHTML = '🔔' + (n ? `<span class="dot">${n > 99 ? '99+' : n}</span>` : '');
     }
   } catch { /* hors ligne */ }
+  if (!isNinja() && !(state.me.spaces || []).length) return;
+  try {
+    const { unread: count } = await api('/messages/unread');
+    if (count !== state.me.unreadMessages) {
+      state.me.unreadMessages = count;
+      document.querySelectorAll('a[data-key="messages"]').forEach((a) => {
+        let b = a.querySelector('.nav-badge');
+        if (!count) { if (b) b.remove(); return; }
+        if (!b) { b = document.createElement('span'); b.className = 'nav-badge'; a.append(b); }
+        b.textContent = count > 99 ? '99+' : count;
+      });
+    }
+  } catch { /* hors ligne */ }
 }
 
 (async function start() {
@@ -192,9 +245,9 @@ async function pollUnread() {
   }
   renderShell();
   window.addEventListener('hashchange', route);
-  initPalette(() => navGroups().flatMap((g) => g.items).map((i) => ({ icon: i.icon, label: i.label, href: i.href })));
+  initPalette(() => (inSpace() && state.dip ? spaceGroups() : navGroups()).map((g) => ({ title: g.title || 'Navigation', items: g.items.filter((i) => i.key !== '__back').map((i) => ({ icon: i.icon, label: i.label, href: i.href })) })));
   route();
-  setInterval(pollUnread, 60000);
+  setInterval(pollUnread, 30000);
   if (state.me && state.me.roles.length && !location.hash.startsWith('#/fiche')) api('/me').then((p) => setTimeout(() => checkMilestones(p), 900)).catch(() => {});
 }());
 

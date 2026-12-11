@@ -32,6 +32,10 @@ const PERMS = {
   'badge.award': 'Remettre des distinctions',
   'audit.view': 'Consulter le journal',
   'stats.view': 'Voir le tableau de bord',
+  'diplomacy.access': 'Diplomatie : entrer dans l\'espace et tout consulter sans être membre d\'un pôle',
+  'diplomacy.manage': 'Diplomatie : diriger l\'espace (pôles, membres, rangs, relations)',
+  'treasury.view': 'Diplomatie : consulter la trésorerie',
+  'treasury.manage': 'Diplomatie : enregistrer des mouvements de fonds',
   'admin.site': 'Réglages du site et matrice des droits (admin)',
 };
 const BASE_NINJA = ['profile.view', 'battalion.view_full', 'application.create'];
@@ -46,4 +50,9 @@ const DEFAULT_ROLE_PERMS = {
   admin: Object.keys(PERMS),
 };
 
-module.exports = { ROLES, PERMS, DEFAULT_ROLE_PERMS };
+// Droits ajoutés après la première installation, appliqués une seule fois aux bases existantes.
+// L'espace Diplomatie est volontairement séparé : aucun rôle de Kunren n'y a accès par défaut
+// (seuls les administrateurs, et les membres nommés dans ses pôles).
+const PERMS_V2 = {};
+
+module.exports = { ROLES, PERMS, DEFAULT_ROLE_PERMS, PERMS_V2 };
