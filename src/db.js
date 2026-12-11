@@ -246,6 +246,7 @@ function addColumn(table, column, type) {
 }
 addColumn('users', 'last_seen_at', 'TEXT');   // activité en temps réel (pôles, annuaire)
 addColumn('users', 'family_id', 'INTEGER REFERENCES families(id) ON DELETE SET NULL');
+addColumn('users', 'discord_dm_off', 'INTEGER NOT NULL DEFAULT 0');  // refus des messages privés du bot
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 const stmtCache = new Map();

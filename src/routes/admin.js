@@ -117,7 +117,10 @@ router.delete('/families/:id', needPerm('user.manage'), h((req, res) => {
 // ── Rôles Discord → site (détection automatique à la connexion Discord) ────
 const ROLE_TYPES = ['role', 'grade', 'chakra', 'battalion', 'clan', 'famille', 'pole'];
 router.get('/discord-roles', needPerm('admin.site'), h((req, res) => {
+  const bot = require('../discord/bot');
   res.json({
+    bot: bot.status(), roles: bot.guildRoles(),
+    options: { removals: !!getSetting('discordSyncRemovals'), dm: !!getSetting('discordDM') },
     map: getSetting('discordRoleMap') || [],
     env: (process.env.ROLE_MAP || '').split(',').map((x) => x.trim()).filter(Boolean).length,
     guild: !!process.env.DISCORD_GUILD_ID, discord: !!(process.env.DISCORD_CLIENT_ID && process.env.DISCORD_CLIENT_SECRET),
@@ -138,8 +141,21 @@ router.put('/discord-roles', needPerm('admin.site'), h((req, res) => {
     if (m.type === 'role' && !ROLES.some((r) => r.key === m.value)) throw new HttpError(400, 'Rôle du site inconnu');
   }
   setSetting('discordRoleMap', clean);
-  core.audit(req.user, 'rôles Discord modifiés', `${clean.length} correspondance(s)`);
+  const o = req.body.options || {};
+  if ('removals' in o) setSetting('discordSyncRemovals', !!o.removals);
+  if ('dm' in o) setSetting('discordDM', !!o.dm);
+  core.audit(req.user, 'rôles Discord modifiés', `${clean.length} correspondance(s)`, { retraits: !!getSetting('discordSyncRemovals'), messagesPrives: !!getSetting('discordDM') });
   res.json({ ok: true, count: clean.length });
+}));
+router.post('/discord/resync', needPerm('admin.site'), h(async (req, res) => {
+  try {
+    const r = await require('../discord/bot').resyncAll();
+    core.audit(req.user, 'resynchronisation Discord', null, r);
+    res.json(r);
+  } catch (e) { throw new HttpError(409, e.message); }
+}));
+router.post('/discord/test-dm', needPerm('admin.site'), h(async (req, res) => {
+  try { await require('../discord/bot').testDM(req.user); res.json({ ok: true }); } catch (e) { throw new HttpError(409, e.message); }
 }));
 
 // ── Distinctions ───────────────────────────────────────────────────────────
@@ -211,6 +227,7 @@ router.get('/config-check', needPerm('admin.site'), h((req, res) => {
     { label: 'Adresse publique du site (BASE_URL)', ok: env('BASE_URL'), hint: '.env → BASE_URL=https://ton-site.fr' },
     { label: 'Application Discord (DISCORD_CLIENT_ID / SECRET)', ok: env('DISCORD_CLIENT_ID') && env('DISCORD_CLIENT_SECRET'), hint: 'https://discord.com/developers/applications' },
     { label: 'Serveur Discord obligatoire (DISCORD_GUILD_ID)', ok: env('DISCORD_GUILD_ID'), hint: 'Clic droit sur le serveur → Copier l\'identifiant' },
+    { label: 'Bot Discord connecté (DISCORD_BOT_TOKEN)', ok: require('../discord/bot').status().ready, hint: 'Guide Discord, étape 2 ; état dans Administration → Rôles Discord' },
     { label: 'Correspondance rôles Discord → site', ok: env('ROLE_MAP') || (getSetting('discordRoleMap') || []).length > 0, hint: 'Administration → Rôles Discord' },
     { label: 'Webhook Discord pour les annonces', ok: !!(s.discordWebhook || process.env.DISCORD_WEBHOOK_URL), hint: 'Réglages → Discord' },
     { label: 'Mot de passe admin changé', ok: !!process.env.ADMIN_PASSWORD && process.env.ADMIN_PASSWORD !== 'change-moi', hint: '.env → ADMIN_PASSWORD' },

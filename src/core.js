@@ -76,6 +76,8 @@ function audit(actor, action, target, details) {
 function notify(userIds, title, body, link) {
   const ids = [...new Set([].concat(userIds).filter(Boolean))];
   for (const id of ids) run('INSERT INTO notifications(user_id, title, body, link) VALUES (?,?,?,?)', id, title, body || null, link || null);
+  // Copie en message privé Discord si le bot est connecté et l'option active (sans effet sinon)
+  try { require('./discord/bot').notifyDM(ids, title, body, link); } catch { /* le site continue sans Discord */ }
   return ids.length;
 }
 async function discord(content, embed) {

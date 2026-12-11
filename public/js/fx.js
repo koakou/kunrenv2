@@ -5,7 +5,7 @@ import { state, html, raw, mount, esc } from './lib.js';
 export const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ── Feuilles de Konoha (canvas léger, s'arrête quand l'onglet est caché) ──
-export function leaves(canvas, { count = 18 } = {}) {
+export function leaves(canvas, { count = 14 } = {}) {
   if (!canvas || reduceMotion()) return () => {};
   const ctx = canvas.getContext('2d');
   let w = 0; let h = 0; let raf = 0; let alive = true;
@@ -13,17 +13,29 @@ export function leaves(canvas, { count = 18 } = {}) {
   const resize = () => { w = canvas.clientWidth; h = canvas.clientHeight; canvas.width = w * dpr; canvas.height = h * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); };
   resize();
   const rnd = (a, b) => a + Math.random() * (b - a);
-  const colors = ['#f47c20', '#ffb36b', '#3fbf86', '#2f9e44', '#e5574d'];
+  const css = getComputedStyle(document.body);
+  const accent = css.getPropertyValue('--accent').trim() || '#f27a2e';
+  const accent2 = css.getPropertyValue('--accent2').trim() || '#ffab6e';
+  const colors = [accent, accent2, '#3fbf86', '#2f9e44', accent];
   const P = Array.from({ length: count }, () => ({ x: rnd(0, w), y: rnd(-h, h), s: rnd(6, 13), vy: rnd(0.3, 0.9), vx: rnd(-0.3, 0.3), a: rnd(0, 6.28), va: rnd(-0.02, 0.02), sw: rnd(0.5, 1.5), t: rnd(0, 100), c: colors[Math.floor(rnd(0, colors.length))] }));
   const leaf = (p) => {
-    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.globalAlpha = 0.55; ctx.fillStyle = p.c;
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.globalAlpha = 0.42; ctx.fillStyle = p.c;
     ctx.beginPath(); ctx.moveTo(0, -p.s); ctx.quadraticCurveTo(p.s * 0.7, 0, 0, p.s); ctx.quadraticCurveTo(-p.s * 0.7, 0, 0, -p.s); ctx.fill();
-    ctx.globalAlpha = 0.35; ctx.strokeStyle = '#061a15'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(0, -p.s); ctx.lineTo(0, p.s); ctx.stroke();
+    ctx.globalAlpha = 0.3; ctx.strokeStyle = '#0b1411'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(0, -p.s); ctx.lineTo(0, p.s); ctx.stroke();
     ctx.restore();
   };
+  // Pause quand le bandeau sort de l'écran : rien ne tourne pour rien pendant la lecture de la page.
+  let visible = true;
+  const watch = 'IntersectionObserver' in window ? new IntersectionObserver(([e]) => {
+    if (!canvas.isConnected) { alive = false; watch.disconnect(); return; }
+    const was = visible; visible = e.isIntersecting;
+    if (visible && !was && alive) { cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); }
+  }) : null;
+  if (watch) watch.observe(canvas);
   const tick = () => {
     if (!alive) return;
-    if (!canvas.isConnected) { alive = false; window.removeEventListener('resize', resize); return; }
+    if (!canvas.isConnected) { alive = false; window.removeEventListener('resize', resize); if (watch) watch.disconnect(); return; }
+    if (!visible) return;
     ctx.clearRect(0, 0, w, h);
     for (const p of P) {
       p.t += 0.01; p.y += p.vy; p.x += p.vx + Math.sin(p.t * p.sw) * 0.4; p.a += p.va;
@@ -35,7 +47,7 @@ export function leaves(canvas, { count = 18 } = {}) {
   };
   window.addEventListener('resize', resize);
   tick();
-  return () => { alive = false; cancelAnimationFrame(raf); };
+  return () => { alive = false; cancelAnimationFrame(raf); if (watch) watch.disconnect(); };
 }
 
 // ── Apparition au défilement + compteurs ─────────────────────────────────
@@ -48,7 +60,7 @@ export function reveal(root) {
   let i = 0;
   root.querySelectorAll('.card, .stat, .bat-card, .course-card, .ninja-card, .op-card, .event-card, [data-count]').forEach((el) => {
     if (el.classList.contains('rv')) return;
-    el.classList.add('rv'); el.style.setProperty('--d', `${Math.min(i++, 12) * 40}ms`); io.observe(el);
+    el.classList.add('rv'); el.style.setProperty('--d', `${Math.min(i++, 10) * 30}ms`); io.observe(el);
   });
 }
 export function countUp(el) {

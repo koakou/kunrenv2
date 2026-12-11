@@ -14,6 +14,7 @@ export async function render(main) {
     api('/events?kind=cours'), api('/battalions'), me ? api('/me/dashboard') : null, api('/leaderboard').catch(() => ({ ninjas: [] })),
   ]);
   const next = events.filter((e) => e.status === 'prevu').slice(0, 6);
+  const totalXp = board.ninjas.reduce((a, n) => a + (n.xp || 0), 0);
   let cta;
   if (!me) cta = html`<p>Connecte-toi, crée ta fiche, et rejoins l'armée de ${s.village}.</p><div class="row"><a class="btn primary" href="#/connexion">Se connecter</a><a class="btn ghost" href="#/cours">Voir les cours ouverts</a></div>`;
   else if (!isNinja()) {
@@ -40,7 +41,7 @@ export async function render(main) {
     <div><b data-count="${board.ninjas.length}">${board.ninjas.length}</b><small>ninjas en service</small></div>
     <div><b data-count="${bats.length}">${bats.length}</b><small>bataillons</small></div>
     <div><b data-count="${next.length}">${next.length}</b><small>cours à venir</small></div>
-    <div><b data-count="${board.ninjas.reduce((a, n) => a + (n.xp || 0), 0)}">0</b><small>XP gagnée par le village</small></div>
+    <div><b data-count="${totalXp}">${totalXp.toLocaleString('fr-FR')}</b><small>XP gagnée par le village</small></div>
   </section>
 
 

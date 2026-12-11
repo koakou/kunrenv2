@@ -6,7 +6,7 @@ const core = require('../core');
 const { ROLES, PERMS } = require('../perms');
 const { h, needAuth, needNinja, needPerm, str, int, HttpError } = require('../http');
 
-const PUBLIC_SETTINGS = ['siteName', 'siteKanji', 'village', 'grades', 'chakraNatures', 'specialties', 'paths', 'secondNatureMinGrade', 'evalScale', 'kage', 'treasuryCategories', 'courseCategories', 'operationKinds', 'allowSelfRegister', 'maintenance', 'maintenanceMessage', 'welcomeText', 'testCorrector', 'maxSpecialPerNinja'];
+const PUBLIC_SETTINGS = ['siteName', 'siteKanji', 'village', 'grades', 'chakraNatures', 'specialties', 'paths', 'secondNatureMinGrade', 'evalScale', 'kage', 'treasuryCategories', 'discordDM', 'courseCategories', 'operationKinds', 'allowSelfRegister', 'maintenance', 'maintenanceMessage', 'welcomeText', 'testCorrector', 'maxSpecialPerNinja'];
 
 router.get('/meta', (req, res) => {
   const s = allSettings();
@@ -54,6 +54,7 @@ function fullProfile(id, viewer) {
     out.scouting = all('SELECT s.*, a.char_name AS author FROM scouting s LEFT JOIN users a ON a.id = s.author_id WHERE s.user_id = ? ORDER BY s.created_at DESC', u.id);
   }
   if (self) out.has_password = !!get('SELECT password_hash FROM users WHERE id = ?', u.id).password_hash;
+  if (self) out.discord_dm = !u.discord_dm_off;
   return out;
 }
 
@@ -66,6 +67,7 @@ router.patch('/me', needAuth, h((req, res) => {
   if ('bio' in b) fields.bio = str(b.bio, { max: 1000 });
   if ('story' in b) fields.story = str(b.story, { max: 8000 });
   if ('display_name' in b) fields.display_name = str(b.display_name, { max: 60, required: true, name: 'Pseudo' });
+  if ('discord_dm' in b) fields.discord_dm_off = b.discord_dm ? 0 : 1;
   if ('char_name' in b && (!core.isNinja(req.user) || !req.user.char_name)) fields.char_name = str(b.char_name, { max: 60 });
   // Avant validation, le joueur peut déclarer ses natures de chakra et son clan (le staff peut corriger ensuite).
   if (!core.isNinja(req.user)) {

@@ -51,6 +51,7 @@ avec une rotation qui répartit la charge.
 | Domaine | Ce que fait le site |
 |---|---|
 | **Comptes** | Identifiant + mot de passe et/ou **Discord OAuth2** (réservé aux membres du serveur), rôles Discord synchronisés vers le site |
+| **Discord** | Correspondance rôle → clan, famille, grade, nature, bataillon, pôle ou rôle du site, réglée dans l'administration. **Bot facultatif** : mise à jour dès qu'un rôle change, commandes `/fiche`, `/sync`, `/cours`, `/classement`, `/bataillons`, `/site`, notifications en message privé |
 | **Fiche personnelle** | Nom, clan, grade (Genin → Kage), nature de chakra (2 à partir de TKJ), voie (Taijutsu, Kenjutsu lame simple/double/lourde…), Kekkei Genkai, histoire. Soumise puis **validée par un admin** |
 | **Bataillons** | 4 bataillons de base + spécialisés, créés/renommés/fusionnés/fermés/**supprimés** depuis l'interface. Effectif max, chef, visibilité (publique, membres, confidentielle), conditions (grade, nature, cours) |
 | **Affectation** | **Automatique** au bataillon de base le moins rempli dès la validation, modifiable à tout moment par un admin, avec historique (qui, quand, pourquoi) et notification |
@@ -119,7 +120,8 @@ L'onglet **Administration → Outils** affiche en direct ce qui reste à renseig
 | `DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET` | Application Discord (connexion) |
 | `DISCORD_GUILD_ID` | Serveur Zenkai : seuls ses membres peuvent se connecter |
 | `ADMIN_DISCORD_IDS` | Identifiants Discord qui deviennent admin |
-| `ROLE_MAP` | Rôles Discord → rôles, bataillons, natures ou grades du site |
+| `DISCORD_BOT_TOKEN` | Bot Discord (facultatif) : rôles détectés en direct, commandes, messages privés |
+| `ROLE_MAP` | Variable de secours : rôles Discord → site (se règle plutôt dans Administration → Rôles Discord) |
 | `DISCORD_WEBHOOK_URL` | Salon où partent annonces, nouveaux cours, rappels et mobilisations |
 
 Ensuite, presque tout se règle **sans toucher au code** :
@@ -136,15 +138,24 @@ Ensuite, presque tout se règle **sans toucher au code** :
 2. Ajoute l'URL de redirection : `{BASE_URL}/api/auth/discord/callback`.
 3. Copie l'identifiant client et le secret dans `.env`.
 4. Mets l'identifiant du serveur Zenkai dans `DISCORD_GUILD_ID` (mode développeur → clic droit sur le serveur → Copier l'identifiant).
-5. Fais correspondre les rôles Discord avec `ROLE_MAP` :
+5. Dans **Administration → Rôles Discord**, choisis ce que donne chaque rôle du serveur : rôle du site, grade,
+   nature, bataillon, clan, famille ou pôle de la diplomatie. (La variable `ROLE_MAP` reste possible et se cumule.)
 
-```env
-# idRole:type:valeur   (type = role | battalion | chakra | grade)
-ROLE_MAP=111111:role:ninja,222222:battalion:Iyashi – bataillon médical,333333:chakra:Katon,444444:grade:Chunin
-```
+À chaque connexion, le site relit les rôles Discord du joueur et met sa fiche à jour. Un bataillon peut aussi porter
+directement l'identifiant d'un rôle Discord (fiche du bataillon).
 
-À chaque connexion, le site relit les rôles Discord du joueur et met à jour ses accès, ses natures, son grade
-et ses bataillons. Un bataillon peut aussi porter directement l'identifiant d'un rôle Discord (fiche du bataillon).
+### Bot Discord (facultatif)
+
+Avec `DISCORD_BOT_TOKEN` (et `DISCORD_GUILD_ID`), le site démarre un bot :
+
+- **détection en direct** : un rôle donné ou retiré sur Discord met la fiche à jour aussitôt (intent « Server Members ») ;
+- **administration** : les rôles se choisissent par leur nom, bouton « Tout resynchroniser », lien d'invitation, état du bot ;
+- **commandes** : `/fiche`, `/sync`, `/cours`, `/classement`, `/bataillons`, `/site` ;
+- **messages privés** : les notifications du site (validation, convocations, mobilisations, rappels) arrivent aussi en
+  message privé, si l'option est active ; chacun peut le refuser depuis sa fiche.
+
+Le bot ne demande que trois permissions (voir les salons, envoyer des messages, intégrer des liens). Une panne du bot
+n'arrête jamais le site. Le pas-à-pas complet est dans le guide de l'intégration Discord.
 
 ## Rôles et droits
 
@@ -218,21 +229,25 @@ kunren/
 │   ├── lists.js           Listes modifiables sans code (onglet Catégories)
 │   ├── jobs.js            Rappels avant les séances, sauvegardes quotidiennes
 │   ├── demo.js            Données de démonstration
+│   ├── discord/           Rôles Discord (sync.js), bot facultatif (bot.js), commandes slash (commands.js)
 │   └── routes/            auth, users, battalions, events, recruitment, operations, squads, comms, admin
 ├── public/                Application web sans étape de build (modules ES natifs)
 │   ├── js/app.js          Routeur, menu selon les droits
 │   ├── js/lib.js          API, gabarits HTML échappés, formulaires, fenêtres
 │   ├── js/fx.js           Effets : feuilles, apparition au défilement, compteurs, célébrations
 │   ├── js/palette.js      Recherche rapide (Ctrl + K)
+│   ├── js/theme.js        Thème clair ou sombre appliqué avant l'affichage
 │   ├── js/pages/          Une page par domaine
-│   └── css/style.css      Thème nuit de Konoha + thème clair, effets, responsive
+│   ├── css/style.css      Thème « Encre et vermillon » (sombre, clair, espace Diplomatie), responsive
+│   └── fonts/             Polices hébergées sur le site (Inter, Source Serif, Zen Old Mincho ; licence OFL)
 ├── netlify.toml           Mise en ligne des pages sur Netlify, API relayée vers le serveur
 ├── deploy/                Serveur perso : Docker + HTTPS automatique (Caddy)
 ├── test/api.test.js       Tests de bout en bout (critères du cahier des charges)
 └── docs/screenshots/      Captures du README
 ```
 
-**Choix techniques.** Une seule dépendance (Express). SQLite natif de Node 22 : pas de module à compiler.
+**Choix techniques.** Deux dépendances : Express, et discord.js chargé seulement si le bot est configuré.
+SQLite natif de Node 22 : pas de module à compiler. Polices servies par le site lui-même (aucun appel à un service externe).
 Mots de passe en scrypt, sessions en base avec cookie `HttpOnly` + `SameSite=Lax`, protection CSRF par en-tête,
 Content-Security-Policy stricte, limitation de débit, journal d'audit de toutes les actions sensibles.
 
@@ -257,7 +272,7 @@ Toutes les routes sont sous `/api` et renvoient du JSON. Les requêtes d'écritu
 npm test
 ```
 
-Les 17 tests rejouent les critères de validation du cahier des charges : un visiteur crée un compte et s'inscrit,
+Les 22 tests rejouent les critères de validation du cahier des charges : un visiteur crée un compte et s'inscrit,
 la liste d'attente avance, la fiche validée déclenche l'affectation équilibrée, chaque rôle ne voit que son panel,
 le parcours repérage → test → correction → bataillon spécialisé fonctionne, la mobilisation prévient tous les membres,
 et toutes les actions sensibles sont journalisées. Ils tournent aussi sur GitHub à chaque envoi (GitHub Actions).
@@ -265,7 +280,8 @@ et toutes les actions sensibles sont journalisées. Ils tournent aussi sur GitHu
 ## Feuille de route
 
 - [ ] Lien avec le serveur Nanos World (présence en jeu, validation automatique de certaines activités)
-- [ ] Bot Discord avec commandes (`/cours`, `/inscription`, `/mobilisation`)
+- [x] Bot Discord avec commandes (`/fiche`, `/sync`, `/cours`, `/classement`, `/bataillons`, `/site`)
+- [ ] Commandes d'inscription et de mobilisation depuis Discord
 - [ ] Fiches publiques des personnages et journal public du village
 - [ ] Import des fiches depuis Senshuken (avec l'accord de ses administrateurs)
 

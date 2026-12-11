@@ -162,6 +162,18 @@ async function loadMeta() {
 }
 export async function refreshMe() { await loadMeta(); renderShell(); }
 
+// Couleur de la barre du navigateur sur mobile, accordée au thème.
+function syncThemeColor() {
+  const m = document.querySelector('meta[name="theme-color"]');
+  if (m) m.content = document.documentElement.dataset.theme === 'light' ? '#f5f0e6' : '#0b1411';
+}
+
+// Menu latéral sur mobile : il se ferme en touchant à côté ou avec Échap.
+document.addEventListener('click', (e) => {
+  if (document.body.classList.contains('nav-open') && !e.target.closest('#sidebar, #menu-btn')) document.body.classList.remove('nav-open');
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.body.classList.remove('nav-open'); });
+
 let shellSpace = null;
 function renderShell() {
   const app = document.getElementById('app');
@@ -175,6 +187,7 @@ function renderShell() {
   app.querySelector('#theme-btn').onclick = () => {
     const t = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
     document.documentElement.dataset.theme = t; localStorage.setItem('kunren-theme', t);
+    syncThemeColor();
   };
   const lo = app.querySelector('#logout-btn');
   if (lo) lo.onclick = async () => { await api('/auth/logout', { method: 'POST' }); state.me = null; location.hash = '#/'; await refreshMe(); route(); toast('À bientôt.'); };
@@ -239,7 +252,8 @@ async function pollUnread() {
 
 (async function start() {
   const t = localStorage.getItem('kunren-theme');
-  if (t) document.documentElement.dataset.theme = t;
+  if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+  syncThemeColor();
   try { await loadMeta(); } catch (e) {
     document.getElementById('app').innerHTML = `<p class="boot-error">Le serveur ne répond pas (${esc(e.message)}).</p>`; return;
   }

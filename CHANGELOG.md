@@ -1,5 +1,14 @@
 # Journal des versions
 
+## 1.4.0 – décembre 2026
+- **Bot Discord (facultatif)** : les rôles du serveur sont appliqués dès qu'ils changent, sans attendre la connexion du joueur. Commandes `/fiche`, `/sync`, `/cours`, `/classement`, `/bataillons`, `/site`. Notifications du site en message privé, que chacun peut refuser depuis sa fiche.
+- Administration › Rôles Discord : état du bot, lien d'invitation, choix des rôles par leur nom, resynchronisation de tout le serveur, message test, retrait optionnel du clan, de la famille ou de la place dans un pôle quand le rôle disparaît.
+- **Refonte graphique « Encre et vermillon »** : nouvelles couleurs (sombre et clair), polices hébergées sur le site (Inter pour le texte, Source Serif et Zen Old Mincho pour les titres et les kanji), surfaces pleines au lieu des panneaux en verre, animations plus courtes et coupées si l'appareil le demande, meilleur contraste des textes et des boutons, mise en page pour l'impression.
+- Mobile : le menu se ferme en touchant à côté ou avec Échap, fenêtres en bas de l'écran sur téléphone, notifications au-dessus de la barre de navigation.
+- Le thème choisi s'applique dès l'ouverture (plus d'éclair du thème sombre), la barre du navigateur mobile suit le thème.
+- Correctif : le total d'XP du village restait à 0 quand les animations sont désactivées.
+- Les feuilles de l'accueil s'arrêtent quand le bandeau n'est plus visible.
+
 ## 1.3.1 – décembre 2026
 - **Familles** : champ « Famille » sur la fiche ninja, à côté du clan (Amano, Shinokawa, Fukurō, Amatsugi au départ), filtre dans l'annuaire, gestion dans Administration › Clans et familles.
 - **Rôles Discord** : nouvelle page d'administration pour dire ce que donne chaque rôle du serveur (clan, famille, grade, nature, bataillon, pôle de la diplomatie, rôle du site). Appliqué à chaque connexion avec Discord, sans bot. La variable ROLE_MAP reste prise en compte.

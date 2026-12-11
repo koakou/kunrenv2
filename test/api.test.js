@@ -377,3 +377,60 @@ test('familles du lore Zenkai et correspondances de rôles Discord', async () =>
   assert.equal((await admin.get('/admin/discord-roles')).data.map.length, 2);
   assert.equal((await v.get('/admin/discord-roles')).status, 403);
 });
+
+test('Discord : rôles appliqués (ajouts, grade le plus haut, retraits en option) et commandes du bot', async () => {
+  const db = require('../src/db');
+  const sync = require('../src/discord/sync');
+  const cmd = require('../src/discord/commands');
+  const bot = require('../src/discord/bot');
+  const meta = (await admin.get('/meta')).data;
+  const amano = meta.families.find((f) => f.name === 'Amano');
+  const uchiha = meta.clans.find((c) => c.name === 'Uchiha');
+  const R = { fam: '100000000000000001', pole: '100000000000000002', genin: '100000000000000003', chunin: '100000000000000004', clan: '100000000000000005', ninja: '100000000000000006' };
+  const put = await admin.put('/admin/discord-roles', {
+    map: [
+      { id: R.fam, type: 'famille', value: String(amano.id) }, { id: R.pole, type: 'pole', value: 'recrutement' },
+      { id: R.genin, type: 'grade', value: 'Genin' }, { id: R.chunin, type: 'grade', value: 'Chunin' },
+      { id: R.clan, type: 'clan', value: String(uchiha.id) }, { id: R.ninja, type: 'role', value: 'ninja' },
+    ],
+    options: { removals: false, dm: true },
+  });
+  assert.equal(put.status, 200);
+  const st = (await admin.get('/admin/discord-roles')).data;
+  assert.equal(st.options.dm, true); assert.equal(st.bot.configured, false); assert.deepEqual(st.roles, []);
+
+  const v = await register('discord1');
+  db.run('UPDATE users SET discord_id = ? WHERE id = ?', '900000000000000001', v.id);
+  const changes = sync.applyRoles(v.id, [R.fam, R.pole, R.genin, R.chunin, R.clan, R.ninja], { source: 'test' });
+  assert.ok(changes.includes('Famille : Amano') && changes.includes('Clan : Uchiha') && changes.includes('Grade : Chunin'), changes.join(' | '));
+  let p = (await admin.get(`/users/${v.id}`)).data;
+  assert.equal(p.family.name, 'Amano'); assert.equal(p.grade, 'Chunin'); assert.ok(p.roles.includes('ninja'));
+  assert.ok(db.get("SELECT 1 AS x FROM pole_members m JOIN poles p ON p.id = m.pole_id WHERE p.key = 'recrutement' AND m.user_id = ?", v.id));
+  assert.deepEqual(sync.applyRoles(v.id, [R.fam, R.pole, R.genin, R.chunin, R.clan, R.ninja]), [], 'deuxième passage sans changement');
+  // Sans l'option, rien n'est retiré
+  assert.deepEqual(sync.applyRoles(v.id, [], { removed: [R.fam], authoritative: true }), []);
+  // Avec l'option : famille, clan et place de simple membre retirés ; grade et accès ninja conservés
+  db.setSetting('discordSyncRemovals', true);
+  const gone = sync.applyRoles(v.id, [], { authoritative: true });
+  assert.ok(gone.includes('Famille retirée : Amano') && gone.includes('Clan retiré : Uchiha') && gone.includes('Pôle quitté : Recrutement'), gone.join(' | '));
+  p = (await admin.get(`/users/${v.id}`)).data;
+  assert.equal(p.family, null); assert.equal(p.clan, null); assert.equal(p.grade, 'Chunin'); assert.ok(p.roles.includes('ninja'));
+  db.setSetting('discordSyncRemovals', false);
+
+  // Commandes (sans Discord)
+  const f = cmd.handle('fiche', { discordId: '900000000000000001' });
+  assert.equal(f.embeds[0].title, 'DISCORD1'); assert.ok(f.flags);
+  assert.match(cmd.handle('fiche', { discordId: '999' }).content, /pas encore relié/);
+  assert.match(cmd.handle('fiche', { discordId: '999', targetId: '900000000000000001' }).content, /ninjas validés/);
+  const s = cmd.handle('sync', { discordId: '900000000000000001', roles: [R.fam] });
+  assert.match(s.content, /Famille : Amano/);
+  assert.ok(cmd.handle('classement').embeds[0].description.includes('DISCORD1'));
+  assert.ok(cmd.handle('bataillons').embeds[0].fields.length >= 1);
+  assert.ok(cmd.handle('cours', {}).content || cmd.handle('cours', {}).embeds);
+  assert.equal(cmd.DEFINITIONS.length, 6);
+  // Bot absent : aucune erreur, aucun message privé
+  assert.equal(bot.notifyDM([v.id], 'x', 'y'), 0);
+  // Préférence personnelle des messages privés
+  const me = await v.patch('/me', { discord_dm: false });
+  assert.equal(me.data.discord_dm, false);
+});

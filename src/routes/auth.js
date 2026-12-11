@@ -68,24 +68,6 @@ router.get('/discord', (req, res) => {
   res.redirect(`https://discord.com/oauth2/authorize?${q}`);
 });
 
-/**
- * Correspondances rôle Discord → site. Deux sources, cumulées :
- *  - la page Administration › Rôles Discord (réglage discordRoleMap) ;
- *  - la variable ROLE_MAP=idRole:role:ninja,idRole2:battalion:Nom,idRole3:chakra:Katon,idRole4:grade:Chunin
- * Types : role, grade, chakra, battalion, clan, famille, pole (valeur : identifiant ou nom ; clé pour un pôle).
- */
-function parseRoleMap() {
-  const env = (process.env.ROLE_MAP || '').split(',').map((s) => s.trim()).filter(Boolean).map((s) => {
-    const [id, type, ...rest] = s.split(':');
-    return { id, type, value: rest.join(':') };
-  });
-  return [...env, ...(getSetting('discordRoleMap') || [])];
-}
-/** Retrouve une ligne par identifiant (valeur numérique) ou par nom. */
-const byIdOrName = (table, value) => (/^\d+$/.test(String(value))
-  ? get(`SELECT id, name FROM ${table} WHERE id = ?`, Number(value))
-  : get(`SELECT id, name FROM ${table} WHERE name = ?`, value));
-
 router.get('/discord/callback', h(async (req, res) => {
   if (!discordEnabled()) return res.status(404).send('Discord non configuré');
   const { code, state } = req.query;
@@ -122,39 +104,8 @@ router.get('/discord/callback', h(async (req, res) => {
   // Synchronisation des rôles Discord → site
   const adminIds = (process.env.ADMIN_DISCORD_IDS || '').split(',').map((s) => s.trim());
   if (adminIds.includes(me.id)) for (const r of ['admin', 'ninja']) run('INSERT OR IGNORE INTO user_roles(user_id, role) VALUES (?,?)', u.id, r);
-  if (member) {
-    const roleIds = member.roles || [];
-    const chakra = new Set(user.chakra);
-    for (const m of parseRoleMap().filter((x) => roleIds.includes(x.id))) {
-      if (m.type === 'role') {
-        if (m.value === 'ninja') core.promoteToNinja(u.id, null, 'Rôle Discord');
-        else run('INSERT OR IGNORE INTO user_roles(user_id, role) VALUES (?,?)', u.id, m.value);
-      } else if (m.type === 'chakra') chakra.add(m.value);
-      else if (m.type === 'grade') run('UPDATE users SET grade = ? WHERE id = ?', m.value, u.id);
-      else if (m.type === 'clan') { const c = byIdOrName('clans', m.value); if (c) run('UPDATE users SET clan_id = ? WHERE id = ?', c.id, u.id); }
-      else if (m.type === 'famille') { const f = byIdOrName('families', m.value); if (f) run('UPDATE users SET family_id = ? WHERE id = ?', f.id, u.id); }
-      else if (m.type === 'pole') {
-        const p = get('SELECT id FROM poles WHERE key = ?', m.value);
-        if (p && !get('SELECT 1 AS x FROM pole_members WHERE pole_id = ? AND user_id = ?', p.id, u.id)) {
-          run("INSERT INTO pole_members(pole_id, user_id, rank) VALUES (?, ?, 'membre')", p.id, u.id);
-          require('./poles').logActivity(p.id, null, `${user.char_name || name} rejoint le pôle (rôle Discord).`);
-        }
-      } else if (m.type === 'battalion') {
-        const bt = byIdOrName('battalions', m.value);
-        const b = bt && get('SELECT id FROM battalions WHERE id = ? AND status = ?', bt.id, 'actif');
-        if (b && !get('SELECT 1 AS x FROM assignments WHERE user_id = ? AND battalion_id = ? AND end_at IS NULL', u.id, b.id)) {
-          try { core.assign(u.id, b.id, null, { reason: 'Rôle Discord', force: true }); } catch { /* ignoré */ }
-        }
-      }
-    }
-    // Les bataillons qui portent un identifiant de rôle Discord sont aussi synchronisés.
-    for (const b of require('../db').all("SELECT id, discord_role_id FROM battalions WHERE discord_role_id IS NOT NULL AND discord_role_id != '' AND status = 'actif'")) {
-      if (roleIds.includes(b.discord_role_id) && !get('SELECT 1 AS x FROM assignments WHERE user_id = ? AND battalion_id = ? AND end_at IS NULL', u.id, b.id)) {
-        try { core.assign(u.id, b.id, null, { reason: 'Rôle Discord', force: true }); } catch { /* ignoré */ }
-      }
-    }
-    run('UPDATE users SET chakra = ? WHERE id = ?', JSON.stringify([...chakra]), u.id);
-  }
+  // Rôles Discord → fiche (clan, famille, grade, natures, bataillons, pôles, rôles du site)
+  if (member) require('../discord/sync').applyRoles(u.id, member.roles || [], { source: 'connexion Discord' });
   setCookie(res, core.createSession(u.id));
   res.redirect('/#/');
 }));

@@ -111,5 +111,8 @@ require('./src/jobs').start();
 const PORT = Number(process.env.PORT) || 3000;
 if (require.main === module) {
   app.listen(PORT, () => console.log(`Kunren prêt sur ${process.env.BASE_URL || 'http://localhost:' + PORT}`));
+  // Bot Discord facultatif (DISCORD_BOT_TOKEN + DISCORD_GUILD_ID) : une panne du bot n'arrête jamais le site.
+  require('./src/discord/bot').start().catch((e) => console.error('[discord]', e.message));
+  process.on('SIGTERM', () => { require('./src/discord/bot').stop().finally(() => process.exit(0)); });
 }
 module.exports = app;

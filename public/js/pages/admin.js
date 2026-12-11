@@ -258,44 +258,84 @@ async function discordRoles(box) {
   box = fresh(box);
   const d = await api('/admin/discord-roles');
   const s = state.meta.settings;
+  const b = d.bot;
+  const guildRoles = d.roles || [];
+  const byId = new Map(guildRoles.map((r) => [r.id, r]));
   const values = (type) => ({
     role: state.meta.roles.map((r) => ({ v: r.key, l: r.label })),
     grade: s.grades.map((g) => ({ v: g, l: g })),
     chakra: s.chakraNatures.map((c) => ({ v: c, l: c })),
-    battalion: d.battalions.map((b) => ({ v: String(b.id), l: b.name })),
+    battalion: d.battalions.map((x) => ({ v: String(x.id), l: x.name })),
     clan: state.meta.clans.map((c) => ({ v: String(c.id), l: c.name })),
     famille: (state.meta.families || []).map((f) => ({ v: String(f.id), l: f.name })),
     pole: d.poles.map((p) => ({ v: p.key, l: p.name })),
   })[type] || [];
   const rows = d.map.map((m) => ({ ...m }));
+  const botLine = !b.configured
+    ? html`<p class="muted small">Bot non configuré : ajoute <code>DISCORD_BOT_TOKEN</code> et <code>DISCORD_GUILD_ID</code> sur Railway (guide, étapes 2 et 3). Sans bot, les rôles sont lus à chaque connexion avec Discord.</p>`
+    : b.ready ? html`<p class="ok-text small">● Connecté à « ${b.guild} » · ${b.members} membres · ${b.commands} commande(s)${b.lastSync ? html` · resynchronisé ${ago(b.lastSync)}` : ''}</p>`
+      : html`<p class="bad-text small">● ${b.error || (b.connecting ? 'Connexion en cours…' : 'Hors ligne')}</p>`;
   mount(box, html`<section class="card">
-    <h2>Détection automatique par les rôles Discord</h2>
-    <p class="muted">À chaque connexion avec Discord, le site lit les rôles du joueur sur le serveur du village et applique les correspondances ci-dessous : clan, famille, grade, nature, bataillon, pôle de la diplomatie ou rôle du site. Elles ajoutent mais ne retirent rien : un départ se gère sur le site.</p>
-    ${!d.discord ? html`<p class="warn-card card small">La connexion Discord n'est pas encore configurée sur le serveur (variables DISCORD_CLIENT_ID et DISCORD_CLIENT_SECRET). Les correspondances s'appliqueront dès qu'elle le sera.</p>`
-      : !d.guild ? html`<p class="warn-card card small">Il manque l'identifiant du serveur Discord (variable DISCORD_GUILD_ID) pour que le site puisse lire les rôles.</p>` : ''}
-    ${d.env ? html`<p class="muted small">${d.env} correspondance(s) viennent aussi de la variable ROLE_MAP du serveur.</p>` : ''}
-    <details class="mt"><summary class="small">Trouver l'identifiant d'un rôle Discord</summary>
-      <p class="small">Dans Discord : Paramètres utilisateur › Avancés › active le <b>Mode développeur</b>. Ensuite : Paramètres du serveur › Rôles, clic droit sur le rôle › <b>Copier l'identifiant du rôle</b>.</p></details>
-    <div class="table-wrap mt"><table class="table"><thead><tr><th>Identifiant du rôle</th><th>Nom sur Discord (repère)</th><th>Donne</th><th>Valeur</th><th></th></tr></thead>
+    <div class="card-head"><h2>Bot Discord</h2>
+      <div class="row wrap">${b.invite ? html`<a class="btn small ghost" href="${b.invite}" target="_blank" rel="noopener">Inviter le bot sur le serveur</a>` : ''}
+        ${b.ready ? html`<button class="btn small ghost" type="button" id="test-dm">M'envoyer un message test</button><button class="btn small primary" type="button" id="resync">Tout resynchroniser</button>` : ''}</div></div>
+    ${botLine}
+    ${b.warning ? html`<p class="warn-text small">${b.warning}</p>` : ''}
+    ${!d.discord ? html`<p class="warn-text small">La connexion avec Discord n'est pas encore configurée (variables DISCORD_CLIENT_ID et DISCORD_CLIENT_SECRET).</p>`
+      : !d.guild ? html`<p class="warn-text small">Il manque l'identifiant du serveur Discord (variable DISCORD_GUILD_ID) pour lire les rôles.</p>` : ''}
+    ${b.lastEvent ? html`<p class="muted small">Dernière détection : ${b.lastEvent.user} · ${b.lastEvent.changes.join(', ')} · ${ago(b.lastEvent.at)}</p>` : ''}
+  </section>
+  <section class="card mt-l">
+    <h2>Correspondances</h2>
+    <p class="muted">Pour chaque rôle du serveur, choisis ce qu'il donne sur le site. Les rôles sont lus à chaque connexion avec Discord et, si le bot est connecté, dès qu'ils changent.</p>
+    <div class="stack mt">
+      <label class="check"><input type="checkbox" id="opt-removals" ${d.options.removals ? raw('checked') : ''}><span>Retirer le clan, la famille et la place de simple membre d'un pôle quand le rôle Discord disparaît <small class="muted">(le grade, les natures, les bataillons et les rôles du site ne sont jamais retirés)</small></span></label>
+      <label class="check"><input type="checkbox" id="opt-dm" ${d.options.dm ? raw('checked') : ''}><span>Envoyer aussi les notifications du site en message privé Discord <small class="muted">(bot requis ; chacun peut le refuser depuis sa fiche)</small></span></label>
+    </div>
+    ${d.env ? html`<p class="muted small mt">${d.env} correspondance(s) viennent aussi de la variable ROLE_MAP du serveur.</p>` : ''}
+    ${guildRoles.length ? '' : html`<details class="mt"><summary class="small">Trouver l'identifiant d'un rôle Discord</summary>
+      <p class="small">Dans Discord : Paramètres utilisateur › Avancés › active le <b>Mode développeur</b>. Puis Paramètres du serveur › Rôles, clic droit sur le rôle › <b>Copier l'identifiant du rôle</b>. Avec le bot connecté, les rôles se choisissent directement par leur nom.</p></details>`}
+    <div class="table-wrap mt"><table class="table"><thead><tr><th>Rôle Discord</th>${guildRoles.length ? '' : html`<th>Nom (repère)</th>`}<th>Donne</th><th>Valeur</th><th></th></tr></thead>
       <tbody id="rows"></tbody></table></div>
     <div class="actions"><button class="btn ghost" type="button" id="add">Ajouter une correspondance</button><button class="btn primary" type="button" id="save">Enregistrer</button></div>
   </section>`);
   const body = box.querySelector('#rows');
+  const roleCell = (m) => (guildRoles.length
+    ? html`<select data-f="id"><option value="">Choisir un rôle…</option>${guildRoles.map((r) => html`<option value="${r.id}" ${r.id === m.id ? raw('selected') : ''}>${r.name}</option>`)}
+        ${m.id && !byId.has(m.id) ? html`<option value="${m.id}" selected>${m.label || m.id} (introuvable sur le serveur)</option>` : ''}</select>`
+    : html`<input data-f="id" value="${m.id}" placeholder="123456789012345678" inputmode="numeric" maxlength="25">`);
   const draw = () => mount(body, rows.length ? html`${rows.map((m, i) => html`<tr data-i="${i}">
-      <td><input data-f="id" value="${m.id}" placeholder="123456789012345678" inputmode="numeric" maxlength="25"></td>
-      <td><input data-f="label" value="${m.label || ''}" placeholder="Ex. : Famille Amano" maxlength="80"></td>
+      <td>${roleCell(m)}</td>
+      ${guildRoles.length ? '' : html`<td><input data-f="label" value="${m.label || ''}" placeholder="Ex. : Famille Amano" maxlength="80"></td>`}
       <td><select data-f="type">${options(ROLE_TYPES, m.type, { value: (t) => t.key, label: (t) => t.label })}</select></td>
       <td><select data-f="value">${options(values(m.type), m.value, { empty: 'Choisir…', value: (o) => o.v, label: (o) => o.l })}</select></td>
       <td><button class="icon-btn" type="button" data-rm="${i}" aria-label="Retirer">✕</button></td></tr>`)}`
     : html`<tr><td colspan="5" class="muted">Aucune correspondance pour l'instant.</td></tr>`);
   draw();
-  on(body, 'input', '[data-f]', (e, el) => { rows[Number(el.closest('tr').dataset.i)][el.dataset.f] = el.value.trim(); });
-  on(body, 'change', '[data-f=type]', (e, el) => { const r = rows[Number(el.closest('tr').dataset.i)]; r.type = el.value; r.value = ''; draw(); });
-  on(body, 'click', '[data-rm]', (e, b) => { rows.splice(Number(b.dataset.rm), 1); draw(); });
+  const rowOf = (el) => rows[Number(el.closest('tr').dataset.i)];
+  on(body, 'input', 'input[data-f]', (e, el) => { rowOf(el)[el.dataset.f] = el.value.trim(); });
+  on(body, 'change', 'select[data-f]', (e, el) => {
+    const r = rowOf(el);
+    if (el.dataset.f === 'type') { r.type = el.value; r.value = ''; draw(); return; }
+    r[el.dataset.f] = el.value;
+    if (el.dataset.f === 'id' && byId.has(el.value)) r.label = byId.get(el.value).name;
+  });
+  on(body, 'click', '[data-rm]', (e, btn) => { rows.splice(Number(btn.dataset.rm), 1); draw(); });
   box.querySelector('#add').onclick = () => { rows.push({ id: '', label: '', type: 'famille', value: '' }); draw(); body.querySelector('tr:last-child [data-f=id]').focus(); };
   box.querySelector('#save').onclick = async () => {
-    try { const r = await api('/admin/discord-roles', { method: 'PUT', body: { map: rows } }); toast(`${r.count} correspondance(s) enregistrée(s)`); } catch (err) { fail(err); }
+    const opts = { removals: box.querySelector('#opt-removals').checked, dm: box.querySelector('#opt-dm').checked };
+    try {
+      const r = await api('/admin/discord-roles', { method: 'PUT', body: { map: rows, options: opts } });
+      await refreshMe(); toast(`${r.count} correspondance(s) enregistrée(s)`);
+    } catch (err) { fail(err); }
   };
+  const rs = box.querySelector('#resync');
+  if (rs) rs.onclick = async () => {
+    rs.disabled = true; rs.textContent = 'Resynchronisation…';
+    try { const r = await api('/admin/discord/resync', { method: 'POST' }); toast(`${r.found} compte(s) relié(s) relus, ${r.changed} mis à jour`); discordRoles(box); } catch (err) { fail(err); rs.disabled = false; rs.textContent = 'Tout resynchroniser'; }
+  };
+  const td = box.querySelector('#test-dm');
+  if (td) td.onclick = async () => { try { await api('/admin/discord/test-dm', { method: 'POST' }); toast('Message envoyé : regarde tes messages privés Discord'); } catch (err) { fail(err); } };
 }
 
 async function distinctions(box) {

@@ -88,12 +88,15 @@ export async function me(main) {
       <div class="actions"><button class="btn primary" type="submit">Enregistrer</button></div></form></section>` : ''}
     <section class="card mt-l"><h2>Compte</h2>
       <p class="small">${p.discord ? '✔ Compte lié à Discord.' : 'Compte local.'} ${p.has_password ? 'Mot de passe défini.' : 'Pas de mot de passe (connexion Discord uniquement).'}</p>
+      ${p.discord && s.discordDM ? html`<label class="check small"><input type="checkbox" id="dm-pref" ${p.discord_dm ? raw('checked') : ''}><span>Recevoir mes notifications Kunren en message privé Discord</span></label>` : ''}
       <form class="form" id="pf"><div class="grid-3">
         ${!p.has_password && p.discord ? html`<label class="field"><span>Identifiant</span><input name="username" maxlength="32"></label>` : html`<label class="field"><span>Mot de passe actuel</span><input type="password" name="current" autocomplete="current-password"></label>`}
         <label class="field"><span>Nouveau mot de passe</span><input type="password" name="password" minlength="8" autocomplete="new-password"></label>
       </div><div class="actions"><button class="btn ghost" type="submit">Changer le mot de passe</button></div></form>
     </section>
   </section>`);
+  const dm = main.querySelector('#dm-pref');
+  if (dm) dm.onchange = async () => { try { await api('/me', { method: 'PATCH', body: { discord_dm: dm.checked } }); toast(dm.checked ? 'Messages privés activés' : 'Messages privés désactivés'); } catch (err) { fail(err); } };
   const ff = main.querySelector('#ff');
   if (ff && editableFiche) {
     const save = async () => {

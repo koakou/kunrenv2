@@ -362,3 +362,4 @@ function ics(req, res) {
 
 module.exports = router;
 module.exports.ics = ics;
+module.exports.eventVisible = eventVisible;
