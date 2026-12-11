@@ -7,12 +7,12 @@ export async function leaderboard(main, { query }) {
   const v = query.vue || 'ninjas';
   const medal = (i) => ['🥇', '🥈', '🥉'][i] || `${i + 1}`;
   mount(main, html`<section class="page">
-    <header class="page-head"><div><h1>Classement</h1><p class="muted">L'XP se gagne en participant aux cours (bonus selon la note), aux opérations, et par les distinctions.</p></div></header>
+    <header class="page-head"><div><h1>Tableau d'honneur</h1><p class="muted">Le mérite se gagne en suivant les cours (davantage selon la note), en servant lors des opérations et par les distinctions.</p></div></header>
     ${tabs([{ key: 'ninjas', label: 'Ninjas', href: '#/classement' }, { key: 'bataillons', label: 'Bataillons', href: '#/classement?vue=bataillons' }, { key: 'escouades', label: 'Escouades', href: '#/classement?vue=escouades' }], v)}
     ${v === 'ninjas' ? html`<ol class="leader">${d.ninjas.map((n, i) => html`<li class="${i < 3 ? 'top' : ''}"><span class="rank-n">${medal(i)}</span>${avatar(n, 36)}
-      <a href="#/ninjas/${n.id}"><b>${n.char_name || n.display_name}</b><small>${n.grade || ''}</small></a><span class="muted small">${n.presences} présences · ${n.badges} 🎖</span><b class="xp">${n.xp} XP</b></li>`)}</ol>` : ''}
-    ${v === 'bataillons' ? html`<ol class="leader">${d.battalions.map((b, i) => html`<li><span class="rank-n">${medal(i)}</span><span class="dot-c" style="--c:${b.color}"></span><a href="#/bataillons/${b.id}"><b>${b.name}</b><small>${b.members} membres</small></a><span class="muted small">${b.members ? Math.round(b.xp / b.members) : 0} XP/membre</span><b class="xp">${b.xp} XP</b></li>`)}</ol>` : ''}
-    ${v === 'escouades' ? (d.squads.length ? html`<ol class="leader">${d.squads.map((s, i) => html`<li><span class="rank-n">${medal(i)}</span><a href="#/escouades/${s.id}"><b>${s.name}</b><small>${s.members} membres</small></a><b class="xp">${s.xp} XP</b></li>`)}</ol>` : empty('Aucune escouade.')) : ''}
+      <a href="#/ninjas/${n.id}"><b>${n.char_name || n.display_name}</b><small>${n.grade || ''}</small></a><span class="muted small">${n.presences} présences · ${n.badges} 🎖</span><b class="xp">${n.xp} pts</b></li>`)}</ol>` : ''}
+    ${v === 'bataillons' ? html`<ol class="leader">${d.battalions.map((b, i) => html`<li><span class="rank-n">${medal(i)}</span><span class="dot-c" style="--c:${b.color}"></span><a href="#/bataillons/${b.id}"><b>${b.name}</b><small>${b.members} membres</small></a><span class="muted small">${b.members ? Math.round(b.xp / b.members) : 0} pts/membre</span><b class="xp">${b.xp} pts</b></li>`)}</ol>` : ''}
+    ${v === 'escouades' ? (d.squads.length ? html`<ol class="leader">${d.squads.map((s, i) => html`<li><span class="rank-n">${medal(i)}</span><a href="#/escouades/${s.id}"><b>${s.name}</b><small>${s.members} membres</small></a><b class="xp">${s.xp} pts</b></li>`)}</ol>` : empty('Aucune escouade.')) : ''}
   </section>`);
 }
 
@@ -33,7 +33,7 @@ export async function announcements(main) {
   mount(main, html`<section class="page narrow">
     <header class="page-head"><h1>Annonces</h1>${can('announcement.general') ? html`<button class="btn primary" id="new">Annonce générale</button>` : ''}</header>
     ${list.length ? list.map((a) => html`<article class="card announce ${a.pinned ? 'pinned' : ''}"><h2>${a.pinned ? '📌 ' : ''}${a.title}</h2>
-      <p class="muted small">${a.battalion || 'Annonce générale'} · ${a.author || ''} · ${ago(a.created_at)}${!a.battalion_id && can('announcement.general') ? html` · <button class="link" data-del="${a.id}">supprimer</button>` : ''}</p>${a.body ? html`<p>${nl2br(a.body)}</p>` : ''}</article>`) : empty('Aucune annonce.')}
+      <p class="muted small">${a.flash_until && a.flash_until > new Date().toISOString() ? html`<span class="pill accent">📣 Bandeau actif</span> ` : ''}${a.battalion || 'Annonce générale'} · ${a.author || ''} · ${ago(a.created_at)}${!a.battalion_id && can('announcement.general') ? html` · <button class="link" data-del="${a.id}">supprimer</button>` : ''}</p>${a.body ? html`<p>${nl2br(a.body)}</p>` : ''}</article>`) : empty('Aucune annonce.')}
   </section>`);
   const n = main.querySelector('#new');
   if (n) n.onclick = () => announceForm(null, () => announcements(main));

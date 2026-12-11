@@ -198,9 +198,15 @@ export function userPicker(name = 'user_id', { placeholder = 'Rechercher un ninj
 }
 
 export function mount(el, content) { el.innerHTML = String(content); return el; }
-/** Délégation d'événements : on('click', '[data-x]', fn) relative à un conteneur. */
+/** Délégation d'événements : on('click', '[data-x]', fn) relative à un conteneur.
+ *  Une page qui se redessine remplace son écouteur au lieu d'en empiler un second. */
 export function on(root, type, selector, fn) {
-  root.addEventListener(type, (e) => { const t = e.target.closest(selector); if (t && root.contains(t)) fn(e, t); });
+  const reg = root.__on || (root.__on = new Map());
+  const key = `${type}|${selector}`;
+  if (reg.has(key)) root.removeEventListener(type, reg.get(key));
+  const handler = (e) => { const t = e.target.closest(selector); if (t && root.contains(t)) fn(e, t); };
+  reg.set(key, handler);
+  root.addEventListener(type, handler);
 }
 export function tabs(items, active) {
   return html`<nav class="tabs" role="tablist">${items.filter(Boolean).map((t) => html`<a role="tab" href="${t.href}" class="${t.key === active ? 'on' : ''}" aria-selected="${t.key === active}">${t.label}${t.count ? html` <span class="count">${t.count}</span>` : ''}</a>`)}</nav>`;

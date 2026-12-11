@@ -15,10 +15,10 @@ const cut = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 
 /** Déclarations envoyées à Discord (commandes du serveur, visibles aussitôt). */
 const DEFINITIONS = [
-  { name: 'fiche', description: 'Affiche ta fiche ninja, ou celle d\'un membre', options: [{ type: 6, name: 'membre', description: 'Le membre dont tu veux voir la fiche', required: false }] },
-  { name: 'sync', description: 'Met à jour ta fiche Kunren d\'après tes rôles Discord' },
+  { name: 'livret', description: 'Affiche ton livret de ninja, ou celui d\'un membre', options: [{ type: 6, name: 'membre', description: 'Le membre dont tu veux voir le livret', required: false }] },
+  { name: 'sync', description: 'Met à jour ton livret d\'après tes rôles Discord' },
   { name: 'cours', description: 'Les prochains cours et entraînements' },
-  { name: 'classement', description: 'Les ninjas qui ont le plus d\'expérience' },
+  { name: 'honneur', description: 'Le tableau d\'honneur : les ninjas les plus méritants' },
   { name: 'bataillons', description: 'Les bataillons du village et leurs effectifs' },
   { name: 'site', description: 'Le lien du site Kunren' },
 ];
@@ -40,7 +40,7 @@ function notLinked(self) {
 function fiche({ discordId, targetId }) {
   const self = !targetId || String(targetId) === String(discordId);
   const viewer = linkedUser(discordId);
-  if (!self && !core.can(viewer, 'battalion.view_full')) return { flags: EPHEMERAL, content: 'Seuls les ninjas validés peuvent consulter la fiche des autres membres.' };
+  if (!self && !core.can(viewer, 'battalion.view_full')) return { flags: EPHEMERAL, content: 'Seuls les ninjas validés peuvent consulter le livret des autres membres.' };
   const u = self ? viewer : linkedUser(targetId);
   if (!u) return notLinked(self);
   const clan = u.clan_id ? get('SELECT name FROM clans WHERE id = ?', u.clan_id) : null;
@@ -53,11 +53,11 @@ function fiche({ discordId, targetId }) {
     { name: 'Famille', value: fam ? fam.name : '—', inline: true },
     { name: 'Nature(s)', value: u.chakra.join(', ') || '—', inline: true },
     { name: 'Voie', value: u.path || '—', inline: true },
-    { name: 'Expérience', value: `${u.xp} XP`, inline: true },
+    { name: 'Mérite', value: `${u.xp} points`, inline: true },
     { name: 'Bataillons', value: cut(bats.map((b) => b.name).join('\n') || 'Aucun', 1000) },
   ];
   if (badges) fields.push({ name: 'Distinctions', value: String(badges), inline: true });
-  const footer = u.status === 'suspendu' ? 'Compte suspendu' : core.isNinja(u) ? 'Fiche Kunren' : 'Fiche en attente de validation';
+  const footer = u.status === 'suspendu' ? 'Compte suspendu' : core.isNinja(u) ? 'Livret de ninja' : 'Livret en attente de validation';
   return {
     flags: EPHEMERAL,
     embeds: [{
@@ -73,7 +73,7 @@ function syncCmd({ discordId, roles }) {
   const changes = sync.applyRoles(u.id, roles || [], { authoritative: true, source: 'commande /sync' });
   return {
     flags: EPHEMERAL,
-    content: changes.length ? `Fiche mise à jour :\n${changes.map((c) => `• ${c}`).join('\n')}` : 'Ta fiche est déjà à jour avec tes rôles Discord.',
+    content: changes.length ? `Livret mis à jour :\n${changes.map((c) => `• ${c}`).join('\n')}` : 'Ton livret est déjà à jour avec tes rôles Discord.',
   };
 }
 
@@ -99,12 +99,12 @@ function cours({ discordId }) {
 function classement() {
   const rows = all(`SELECT u.char_name, u.display_name, u.grade, u.xp FROM users u WHERE u.status = 'actif'
                     AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role = 'ninja') ORDER BY u.xp DESC, u.char_name LIMIT 10`);
-  if (!rows.length) return { content: 'Le classement est encore vide.' };
+  if (!rows.length) return { content: 'Le tableau d\'honneur est encore vide.' };
   const medal = ['🥇', '🥈', '🥉'];
   return {
     embeds: [{
-      title: 'Classement des ninjas', url: link('#/classement'), color: COLOR,
-      description: rows.map((u, i) => `${medal[i] || `**${i + 1}.**`} ${u.char_name || u.display_name}${u.grade ? ` · ${u.grade}` : ''} · **${u.xp} XP**`).join('\n'),
+      title: 'Tableau d\'honneur', url: link('#/classement'), color: COLOR,
+      description: rows.map((u, i) => `${medal[i] || `**${i + 1}.**`} ${u.char_name || u.display_name}${u.grade ? ` · ${u.grade}` : ''} · **${u.xp} pts**`).join('\n'),
     }],
   };
 }
@@ -126,7 +126,7 @@ function site() {
   return { flags: EPHEMERAL, content: `Kunren : ${base()}\nConnexion avec Discord : ${base()}/#/connexion` };
 }
 
-const HANDLERS = { fiche, sync: syncCmd, cours, classement, bataillons, site };
+const HANDLERS = { livret: fiche, sync: syncCmd, cours, honneur: classement, bataillons, site };
 function handle(name, ctx) {
   const fn = HANDLERS[name];
   return fn ? fn(ctx || {}) : { flags: EPHEMERAL, content: 'Commande inconnue.' };

@@ -418,13 +418,13 @@ test('Discord : rôles appliqués (ajouts, grade le plus haut, retraits en optio
   db.setSetting('discordSyncRemovals', false);
 
   // Commandes (sans Discord)
-  const f = cmd.handle('fiche', { discordId: '900000000000000001' });
+  const f = cmd.handle('livret', { discordId: '900000000000000001' });
   assert.equal(f.embeds[0].title, 'DISCORD1'); assert.ok(f.flags);
-  assert.match(cmd.handle('fiche', { discordId: '999' }).content, /pas encore relié/);
-  assert.match(cmd.handle('fiche', { discordId: '999', targetId: '900000000000000001' }).content, /ninjas validés/);
+  assert.match(cmd.handle('livret', { discordId: '999' }).content, /pas encore relié/);
+  assert.match(cmd.handle('livret', { discordId: '999', targetId: '900000000000000001' }).content, /ninjas validés/);
   const s = cmd.handle('sync', { discordId: '900000000000000001', roles: [R.fam] });
   assert.match(s.content, /Famille : Amano/);
-  assert.ok(cmd.handle('classement').embeds[0].description.includes('DISCORD1'));
+  assert.ok(cmd.handle('honneur').embeds[0].description.includes('DISCORD1'));
   assert.ok(cmd.handle('bataillons').embeds[0].fields.length >= 1);
   assert.ok(cmd.handle('cours', {}).content || cmd.handle('cours', {}).embeds);
   assert.equal(cmd.DEFINITIONS.length, 6);
@@ -433,4 +433,115 @@ test('Discord : rôles appliqués (ajouts, grade le plus haut, retraits en optio
   // Préférence personnelle des messages privés
   const me = await v.patch('/me', { discord_dm: false });
   assert.equal(me.data.discord_dm, false);
+});
+
+test('casiers de l\'instruction : préparation privée, partage, séance avec déroulé', async () => {
+  assert.equal((await ctx.v1.get('/locker/kunren')).status, 403, 'un simple ninja n\'a pas de casier d\'instruction');
+  assert.equal((await ctx.v1.get('/meta')).data.me.locker, false);
+  assert.equal((await ctx.inst.get('/meta')).data.me.locker, true);
+  const c = await ctx.inst.post('/locker/kunren', { kind: 'preparation', title: 'Lecture de terrain', data: { type: 'cours', objectifs: 'Lire un terrain', notes: 'rappel perso', etapes: [{ titre: 'Accueil', duree: 5 }, { titre: 'Exercice', duree: 20, contenu: 'Carte du secteur' }] } });
+  assert.equal(c.status, 201);
+  const id = c.data.id;
+  const it = (await ctx.inst.get(`/locker/item/${id}`)).data;
+  assert.equal(it.status, 'brouillon'); assert.ok(it.progress > 0 && it.progress < 100);
+  // Privée tant qu'elle n'est pas partagée
+  assert.equal((await admin.get(`/locker/item/${id}`)).status, 404);
+  assert.ok(!(await admin.get('/locker/kunren')).data.shared.some((x) => x.id === id));
+  const full = { ...it.data, public: 'Aspirants', points_cles: 'Observer avant d\'agir', exercices: 'Relevé', questions: 'Pourquoi ?', materiel: 'Une carte' };
+  assert.equal((await ctx.inst.patch(`/locker/item/${id}`, { data: full, status: 'prete' })).data.progress, 100);
+  assert.equal((await ctx.inst.post(`/locker/item/${id}/propose`)).data.status, 'proposee');
+  assert.ok((await admin.get('/locker/kunren')).data.shared.some((x) => x.id === id), 'visible dans la bibliothèque de l\'instruction');
+  const seen = await admin.get(`/locker/item/${id}`);
+  assert.equal(seen.status, 200); assert.equal(seen.data.data.notes, undefined, 'les notes perso ne sortent pas du casier');
+  assert.equal((await admin.patch(`/locker/item/${id}`, { title: 'x' })).status, 403, 'seul l\'auteur modifie');
+  const cp = await admin.post(`/locker/item/${id}/copy`);
+  assert.equal(cp.status, 201);
+  assert.equal((await admin.get(`/locker/item/${cp.data.id}`)).data.data.notes, undefined);
+  // Séance programmée depuis la préparation
+  const ev = await ctx.inst.post('/events', { title: 'Lecture de terrain', starts_at: new Date(Date.now() + 864e5).toISOString(), duration_min: 30, locker_id: id });
+  assert.equal(ev.status, 201);
+  const evId = ev.data.id;
+  const mgr = (await ctx.inst.get(`/events/${evId}`)).data;
+  assert.equal(mgr.plan.etapes.length, 2); assert.equal(mgr.plan.source_id, id); assert.equal(mgr.description, 'Lire un terrain');
+  assert.equal((await ctx.v1.post(`/events/${evId}/register`)).data.status, 'inscrit');
+  const pub = (await ctx.v1.get(`/events/${evId}`)).data;
+  assert.deepEqual(Object.keys(pub.plan).sort(), ['materiel', 'objectifs'], 'les inscrits ne voient que les objectifs et le matériel');
+  assert.ok((await ctx.inst.get('/events?mine=1')).data.find((e) => e.id === evId).has_plan);
+  // Message aux inscrits : réservé à l'encadrant
+  assert.equal((await ctx.v1.post(`/events/${evId}/notify`, { message: 'Salut' })).status, 403);
+  assert.equal((await ctx.inst.post(`/events/${evId}/notify`, { message: '' })).status, 400);
+  assert.equal((await ctx.inst.post(`/events/${evId}/notify`, { message: 'Rendez-vous au terrain n°3' })).data.sent, 1);
+  assert.ok((await ctx.v1.get('/notifications')).data.some((n) => n.title === '📣 Lecture de terrain' && n.body.includes('terrain n°3')));
+  // Retirer puis rejoindre un déroulé
+  assert.equal((await ctx.inst.post(`/events/${evId}/plan`, { locker_id: null })).data.plan, null);
+  assert.equal((await ctx.inst.post(`/events/${evId}/plan`, { locker_id: id })).data.plan.etapes.length, 2);
+  assert.equal((await ctx.inst.post(`/events/${evId}/plan`, { locker_id: cp.data.id })).status, 400, 'la copie privée de l\'admin est hors de portée');
+  // Suppression par l'auteur seulement
+  assert.equal((await ctx.inst.del(`/locker/item/${cp.data.id}`)).status, 403);
+  assert.equal((await admin.del(`/locker/item/${cp.data.id}`)).status, 200);
+});
+
+test('casiers de la diplomatie : proposition à un pôle, relecture par les cadres, publication', async () => {
+  assert.equal((await ctx.inst.get('/locker/diplomatie')).status, 403, 'l\'instruction n\'a pas de casier diplomatique');
+  const c = await ctx.dip2.post('/locker/diplomatie', { kind: 'preparation', title: 'Protocole d\'accueil', data: { type: 'formation', objectifs: 'Accueillir une délégation' } });
+  assert.equal(c.status, 201);
+  const id = c.data.id;
+  assert.equal((await ctx.dip.get(`/locker/item/${id}`)).status, 404, 'privée tant qu\'elle n\'est pas proposée');
+  const keys = (await ctx.dip2.get('/locker/diplomatie')).data.poles.map((p) => p.key);
+  assert.ok(keys.includes('formation-diplomatique') && keys.includes('administration') && !keys.includes('recrutement'));
+  assert.equal((await ctx.dip2.post(`/locker/item/${id}/propose`, { pole: 'recrutement' })).status, 400);
+  assert.equal((await ctx.dip2.post(`/locker/item/${id}/propose`, { pole: 'administration' })).status, 200);
+  assert.equal((await ctx.dip2.patch(`/locker/item/${id}`, { title: 'Autre' })).status, 400, 'verrouillée pendant la relecture');
+  assert.ok((await ctx.dip.get('/notifications')).data.some((n) => n.title.startsWith('📥 À relire')));
+  assert.ok((await ctx.dip.get('/locker/diplomatie')).data.reviews.some((x) => x.id === id));
+  assert.equal((await ctx.dip2.post(`/locker/item/${id}/review`, { decision: 'validee' })).status, 403, 'on ne relit pas sa propre fiche');
+  assert.equal((await ctx.dip.post(`/locker/item/${id}/review`, { decision: 'a_revoir' })).status, 400, 'un mot est obligatoire pour renvoyer');
+  assert.equal((await ctx.dip.post(`/locker/item/${id}/review`, { decision: 'a_revoir', note: 'Ajoute le déroulé' })).status, 200);
+  const back = (await ctx.dip2.get(`/locker/item/${id}`)).data;
+  assert.equal(back.status, 'a_revoir'); assert.equal(back.review_note, 'Ajoute le déroulé'); assert.ok(back.can.edit);
+  assert.equal((await ctx.dip2.patch(`/locker/item/${id}`, { data: { ...back.data, etapes: [{ titre: 'Accueil de la délégation', duree: 10 }] } })).status, 200);
+  await ctx.dip2.post(`/locker/item/${id}/propose`, { pole: 'administration' });
+  assert.equal((await ctx.dip.post(`/locker/item/${id}/review`, { decision: 'validee' })).data.status, 'validee');
+  assert.ok((await ctx.dip2.get(`/locker/item/${id}`)).data.can.publish);
+  const pub = await ctx.dip2.post(`/locker/item/${id}/publish`);
+  assert.equal(pub.status, 201); assert.equal(pub.data.pole, 'administration');
+  const pole = (await ctx.dip.get('/poles/administration')).data;
+  assert.ok(pole.docs.some((d) => d.title === 'Protocole d\'accueil' && d.body.includes('Accueillir une délégation') && d.body.includes('Accueil de la délégation')));
+  // Retirer la validation pour la modifier
+  assert.equal((await ctx.dip2.post(`/locker/item/${id}/withdraw`)).data.status, 'prete');
+  assert.equal((await ctx.dip2.patch(`/locker/item/${id}`, { title: 'Protocole d\'accueil v2' })).status, 200);
+  // Notes et listes de tâches
+  const t = await ctx.dip.post('/locker/diplomatie', { kind: 'taches', title: 'Préparer la rencontre', data: { taches: [{ texte: 'Salle', fait: true }, { texte: 'Cadeaux' }, { texte: ' ' }] } });
+  const tl = (await ctx.dip.get(`/locker/item/${t.data.id}`)).data;
+  assert.equal(tl.data.taches.length, 2); assert.equal(tl.progress, 50);
+});
+
+test('annonce flash, notifications push et « en ce moment au village »', async () => {
+  assert.equal((await admin.post('/announcements', { title: 'trop long', flash_hours: 500 })).status, 400);
+  assert.equal((await admin.post('/announcements', { title: 'Rassemblement ce soir', body: 'Place centrale', flash_hours: 24 })).status, 201);
+  assert.equal((await ctx.v1.get('/meta')).data.flash.title, 'Rassemblement ce soir');
+  assert.equal((await client().get('/meta')).data.flash.title, 'Rassemblement ce soir', 'une annonce générale est visible de tous');
+  // Push : clé publique créée au premier besoin, clé privée jamais exposée
+  const key = (await ctx.v1.get('/push/key')).data.key;
+  assert.ok(key && key.length > 60);
+  assert.ok(!JSON.stringify((await admin.get('/admin/settings')).data).includes('privateKey'));
+  const sub = { endpoint: 'https://push.example.test/appareil-1', keys: { p256dh: 'B'.repeat(87), auth: 'A'.repeat(22) } };
+  assert.equal((await ctx.v1.post('/push/subscribe', { subscription: { endpoint: 'http://non-securise', keys: sub.keys } })).status, 400);
+  assert.equal((await ctx.v1.post('/push/subscribe', { subscription: sub })).data.devices, 1);
+  assert.equal((await ctx.v1.get('/meta')).data.me.push, 1);
+  // Le même appareil passe à un autre compte (changement de joueur sur le même navigateur)
+  assert.equal((await ctx.v2.post('/push/subscribe', { subscription: sub })).data.devices, 1);
+  assert.equal((await ctx.v1.get('/meta')).data.me.push, 0);
+  assert.equal((await ctx.v2.post('/push/unsubscribe', { endpoint: sub.endpoint })).data.devices, 0);
+  assert.equal((await client().post('/push/subscribe', { subscription: sub })).status, 401);
+  // En ce moment au village
+  const now = (await client().get('/village/now')).data;
+  assert.ok(Array.isArray(now.live) && Array.isArray(now.next) && Array.isArray(now.feed));
+  assert.equal(now.mine, null);
+  assert.ok(now.feed.some((f) => f.text === 'Rassemblement ce soir'));
+  const mine = (await ctx.v1.get('/village/now')).data.mine;
+  assert.ok(mine && mine.title, 'le ninja voit sa prochaine inscription');
+  // Vocabulaire du village dans les distinctions
+  const badges = require('../src/db').all('SELECT name, description FROM badges');
+  assert.ok(!badges.some((b) => /Hokage|volonté/.test(b.name)) && !badges.some((b) => / XP$/.test(b.description || '')));
 });

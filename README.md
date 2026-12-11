@@ -51,18 +51,20 @@ avec une rotation qui répartit la charge.
 | Domaine | Ce que fait le site |
 |---|---|
 | **Comptes** | Identifiant + mot de passe et/ou **Discord OAuth2** (réservé aux membres du serveur), rôles Discord synchronisés vers le site |
-| **Discord** | Correspondance rôle → clan, famille, grade, nature, bataillon, pôle ou rôle du site, réglée dans l'administration. **Bot facultatif** : mise à jour dès qu'un rôle change, commandes `/fiche`, `/sync`, `/cours`, `/classement`, `/bataillons`, `/site`, notifications en message privé |
-| **Fiche personnelle** | Nom, clan, grade (Genin → Kage), nature de chakra (2 à partir de TKJ), voie (Taijutsu, Kenjutsu lame simple/double/lourde…), Kekkei Genkai, histoire. Soumise puis **validée par un admin** |
+| **Discord** | Correspondance rôle → clan, famille, grade, nature, bataillon, pôle ou rôle du site, réglée dans l'administration. **Bot facultatif** : mise à jour dès qu'un rôle change, commandes `/livret`, `/sync`, `/cours`, `/honneur`, `/bataillons`, `/site`, notifications en message privé |
+| **Livret du ninja** | Nom, clan, famille, grade (Genin → Kage), nature de chakra (2 à partir de TKJ), voie (Taijutsu, Kenjutsu lame simple/double/lourde…), don héréditaire, histoire. Soumis puis **validé par un admin** |
 | **Bataillons** | 4 bataillons de base + spécialisés, créés/renommés/fusionnés/fermés/**supprimés** depuis l'interface. Effectif max, chef, visibilité (publique, membres, confidentielle), conditions (grade, nature, cours) |
 | **Affectation** | **Automatique** au bataillon de base le moins rempli dès la validation, modifiable à tout moment par un admin, avec historique (qui, quand, pourquoi) et notification |
 | **Cours et entraînements** | Catalogue officiel ou communautaire, séances datées, **récurrence hebdomadaire**, places limitées, **liste d'attente** automatique, séances réservées aux membres |
-| **Évaluations** | Présences en un clic, **notes F → SS**, remarques, XP auto (bonus selon la note), validation du cours → éligibilité, promotion ou accès ninja |
+| **Évaluations** | Présences en un clic, **notes F → SS**, remarques, points de mérite automatiques (bonus selon la note), validation du cours → éligibilité, promotion ou accès ninja |
+| **Casiers** | Espace privé de préparation pour l'instruction (cours, entraînement, mise en situation, évaluation, notes, tâches) et pour la diplomatie (formations, négociations). Modèles prêts à remplir, enregistrement automatique, partage à l'instruction ou relecture par les cadres d'un pôle avant validation |
+| **Mode séance** | Une préparation jointe à une séance s'affiche en plein écran pendant le cours : étapes, minuteur, aide-mémoire. Bouton « Prévenir les inscrits » pour envoyer un message à tous les participants |
 | **Repérage** | Parchemin numérique : signalé → réétude → convoqué → accepté/refusé |
 | **Candidatures et tests** | Candidature spontanée (si conditions remplies) ou convocation, **test écrit en ligne** (QCM auto-corrigés + questions ouvertes, chrono, date limite), correcteur désigné, refus toujours motivé |
 | **Opérations** | Guerre, capture (suivi de la cible), mission. **Mobilisation de bataillons entiers**, rotation suggérée, confirmations de présence, rôles et moyens (dons héréditaires), compte rendu, distinctions |
 | **Escouades** | Captures de drapeau et petites missions, rattachées à un bataillon ou mixtes |
-| **Vie du village** | Annonces générales/par bataillon, notifications dans le site, webhook Discord, calendrier mensuel + **abonnement .ics**, classement ninjas/bataillons/escouades, distinctions automatiques |
-| **Administration** | Tableau de bord, fiches à valider, **matrice des droits modifiable**, onglet **Catégories** pour gérer sans code grades, natures, voies, spécialités, notes, **catégories de cours** et **types d'opération** (ajout, renommage propagé aux fiches, ordre, suppression avec remplacement), clans, journal d'audit, exports CSV, sauvegardes, mode maintenance |
+| **Vie du village** | Annonces générales/par bataillon, **bandeau flash** en haut du site, **notifications push** sur téléphone et ordinateur, webhook Discord, bloc « En ce moment au village » (séances en cours, compte à rebours), calendrier mensuel + **abonnement .ics**, tableau d'honneur ninjas/bataillons/escouades, distinctions automatiques |
+| **Administration** | Tableau de bord, livrets à valider, **matrice des droits modifiable**, onglet **Catégories** pour gérer sans code grades, natures, voies, spécialités, notes, **catégories de cours** et **types d'opération** (ajout, renommage propagé aux livrets, ordre, suppression avec remplacement), clans, journal d'audit, exports CSV, sauvegardes, mode maintenance |
 
 ## Captures d'écran
 
@@ -77,8 +79,8 @@ avec une rotation qui répartit la charge.
 | ![Droits](docs/screenshots/droits.png) | ![Calendrier](docs/screenshots/calendrier.png) |
 | **Catégories modifiables sans code** | **Suppression d'un bataillon (confirmation par le nom)** |
 | ![Catégories](docs/screenshots/categories.png) | ![Suppression](docs/screenshots/suppression-bataillon.png) |
-| **Fiche ninja** | **Thème clair** |
-| ![Fiche](docs/screenshots/fiche.png) | ![Thème clair](docs/screenshots/bataillon-clair.png) |
+| **Livret du ninja** | **Thème clair** |
+| ![Livret](docs/screenshots/fiche.png) | ![Thème clair](docs/screenshots/bataillon-clair.png) |
 
 <p align="center"><img src="docs/screenshots/mobile.png" width="260" alt="Mobile"> &nbsp; <img src="docs/screenshots/mobile-cours.png" width="260" alt="Mobile, cours"></p>
 
@@ -104,7 +106,7 @@ Ouvre **http://localhost:3000**. Tous les comptes de démonstration ont le mot d
 | `instructeur` | Instructeur | Studio, repérage |
 | `evaluatrice` | Évaluatrice + instructrice | Présences et notes, correction |
 | `haru`, `yuki`, `taro`, `choro`, `rin` | Ninjas | Panel joueur |
-| `visiteur` | Visiteur (fiche en attente) | Espace libre |
+| `visiteur` | Aspirant (livret en attente) | Espace libre |
 
 Pour un vrai lancement : `SEED_DEMO=false` dans `.env`, puis `npm start`.
 
@@ -123,14 +125,15 @@ L'onglet **Administration → Outils** affiche en direct ce qui reste à renseig
 | `DISCORD_BOT_TOKEN` | Bot Discord (facultatif) : rôles détectés en direct, commandes, messages privés |
 | `ROLE_MAP` | Variable de secours : rôles Discord → site (se règle plutôt dans Administration → Rôles Discord) |
 | `DISCORD_WEBHOOK_URL` | Salon où partent annonces, nouveaux cours, rappels et mobilisations |
+| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | Facultatif : clés des notifications push. Sans elles, le site génère les siennes au premier démarrage |
 
 Ensuite, presque tout se règle **sans toucher au code** :
 
 - **Administration → Catégories** : grades, natures de chakra, voies, spécialités, échelle de notes, catégories de cours,
-  types d'opération (avec ou sans suivi de cible). Renommer un élément met à jour toutes les fiches qui l'utilisent ;
+  types d'opération (avec ou sans suivi de cible). Renommer un élément met à jour tous les livrets qui l'utilisent ;
   supprimer un élément utilisé demande par quoi le remplacer.
 - **Administration → Bataillons** : créer, modifier, fusionner, fermer ou supprimer un bataillon.
-- **Administration → Réglages** : XP, règle d'affectation, correcteur des tests, nombre maximal de bataillons spécialisés, Discord, maintenance.
+- **Administration → Réglages** : points de mérite, règle d'affectation, correcteur des tests, nombre maximal de bataillons spécialisés, Discord, maintenance.
 
 ## Connexion Discord
 
@@ -141,31 +144,31 @@ Ensuite, presque tout se règle **sans toucher au code** :
 5. Dans **Administration → Rôles Discord**, choisis ce que donne chaque rôle du serveur : rôle du site, grade,
    nature, bataillon, clan, famille ou pôle de la diplomatie. (La variable `ROLE_MAP` reste possible et se cumule.)
 
-À chaque connexion, le site relit les rôles Discord du joueur et met sa fiche à jour. Un bataillon peut aussi porter
+À chaque connexion, le site relit les rôles Discord du joueur et met son livret à jour. Un bataillon peut aussi porter
 directement l'identifiant d'un rôle Discord (fiche du bataillon).
 
 ### Bot Discord (facultatif)
 
 Avec `DISCORD_BOT_TOKEN` (et `DISCORD_GUILD_ID`), le site démarre un bot :
 
-- **détection en direct** : un rôle donné ou retiré sur Discord met la fiche à jour aussitôt (intent « Server Members ») ;
+- **détection en direct** : un rôle donné ou retiré sur Discord met le livret à jour aussitôt (intent « Server Members ») ;
 - **administration** : les rôles se choisissent par leur nom, bouton « Tout resynchroniser », lien d'invitation, état du bot ;
-- **commandes** : `/fiche`, `/sync`, `/cours`, `/classement`, `/bataillons`, `/site` ;
+- **commandes** : `/livret`, `/sync`, `/cours`, `/honneur`, `/bataillons`, `/site` ;
 - **messages privés** : les notifications du site (validation, convocations, mobilisations, rappels) arrivent aussi en
-  message privé, si l'option est active ; chacun peut le refuser depuis sa fiche.
+  message privé, si l'option est active ; chacun peut le refuser depuis son livret.
 
 Le bot ne demande que trois permissions (voir les salons, envoyer des messages, intégrer des liens). Une panne du bot
 n'arrête jamais le site. Le pas-à-pas complet est dans le guide de l'intégration Discord.
 
 ## Rôles et droits
 
-Un compte sans rôle est **visiteur** : il voit les cours ouverts, s'y inscrit et crée sa fiche.
+Un compte sans rôle est **aspirant** : il voit les cours ouverts, s'y inscrit et remplit son livret.
 Les rôles se cumulent. Les droits de chaque rôle se modifient dans **Administration → Droits** (les cases « selon réglage » du cahier des charges).
 
-| Fonction | Visiteur | Ninja | Instructeur | Évaluateur | Chef | Commandement | Admin |
+| Fonction | Aspirant | Ninja | Instructeur | Évaluateur | Chef | Commandement | Admin |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
 | Voir et suivre les cours | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
-| Fiche ninja, annuaire, candidatures | | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
+| Livret, registre des ninjas, candidatures | | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
 | Programmer des séances | | | ✔ | | ✔ (son bataillon) | ✔ | ✔ |
 | Présences et notes | | | ses séances | ✔ | son bataillon | ✔ | ✔ |
 | Parchemin de repérage | | | écrire | écrire | écrire | traiter | ✔ |
@@ -179,11 +182,11 @@ Les rôles se cumulent. Les droits de chaque rôle se modifient dans **Administr
 
 ```mermaid
 flowchart LR
-  A[Visiteur<br/>connexion Discord] --> B[Fiche personnelle]
+  A[Aspirant<br/>connexion Discord] --> B[Livret du ninja]
   B --> C{Validation admin}
   C -->|validée| D[Bataillon de base<br/>affectation automatique]
   C -->|refusée + motif| B
-  D --> E[Cours et entraînements<br/>notes F → SS, XP]
+  D --> E[Cours et entraînements<br/>notes F → SS, mérite]
   E --> F[Parchemin de repérage]
   E --> G[Candidature spontanée]
   F --> H[Convocation]
@@ -225,7 +228,7 @@ kunren/
 ├── src/
 │   ├── db.js              Schéma SQLite (node:sqlite), réglages, données initiales
 │   ├── perms.js           Rôles et permissions par défaut
-│   ├── core.js            Logique métier : sessions, droits, affectations, XP, notifications
+│   ├── core.js            Logique métier : sessions, droits, affectations, mérite, notifications
 │   ├── lists.js           Listes modifiables sans code (onglet Catégories)
 │   ├── jobs.js            Rappels avant les séances, sauvegardes quotidiennes
 │   ├── demo.js            Données de démonstration
@@ -264,7 +267,9 @@ Toutes les routes sont sous `/api` et renvoient du JSON. Les requêtes d'écritu
 | Recrutement | `GET/POST /scouting`, `POST /applications`, `POST /applications/:id/start`, `/submit`, `/grade`, `/decide`, `GET/POST /tests` |
 | Opérations | `GET/POST /operations`, `POST /operations/:id/mobilize`, `POST /operations/:id/respond` |
 | Catégories | `GET /admin/lists`, `POST /admin/lists/:liste`, `PATCH /admin/lists/:liste`, `POST /admin/lists/:liste/delete`, `PUT /admin/lists/:liste/order` |
-| Divers | `/squads`, `/announcements`, `/notifications`, `/leaderboard`, `/admin/*`, `GET /calendar/:token.ics` |
+| Casiers | `GET /locker/:space`, `POST /locker/:space`, `GET/PATCH/DELETE /locker/item/:id`, `/propose` (partage ou relecture), `/review`, `/withdraw`, `/copy`, `/publish` |
+| Push | `GET /push/key`, `POST /push/subscribe`, `POST /push/unsubscribe`, `POST /push/test` |
+| Divers | `/squads`, `/announcements`, `/notifications`, `/leaderboard`, `GET /village/now`, `POST /events/:id/notify`, `/admin/*`, `GET /calendar/:token.ics` |
 
 ## Tests
 
@@ -272,15 +277,16 @@ Toutes les routes sont sous `/api` et renvoient du JSON. Les requêtes d'écritu
 npm test
 ```
 
-Les 22 tests rejouent les critères de validation du cahier des charges : un visiteur crée un compte et s'inscrit,
-la liste d'attente avance, la fiche validée déclenche l'affectation équilibrée, chaque rôle ne voit que son panel,
+Les 25 tests rejouent les critères de validation du cahier des charges : un aspirant crée un compte et s'inscrit,
+la liste d'attente avance, le livret validé déclenche l'affectation équilibrée, chaque rôle ne voit que son panel,
 le parcours repérage → test → correction → bataillon spécialisé fonctionne, la mobilisation prévient tous les membres,
-et toutes les actions sensibles sont journalisées. Ils tournent aussi sur GitHub à chaque envoi (GitHub Actions).
+les casiers restent privés jusqu'au partage ou à la validation, et toutes les actions sensibles sont journalisées. Ils tournent aussi sur GitHub à chaque envoi (GitHub Actions).
 
 ## Feuille de route
 
 - [ ] Lien avec le serveur Nanos World (présence en jeu, validation automatique de certaines activités)
-- [x] Bot Discord avec commandes (`/fiche`, `/sync`, `/cours`, `/classement`, `/bataillons`, `/site`)
+- [x] Bot Discord avec commandes (`/livret`, `/sync`, `/cours`, `/honneur`, `/bataillons`, `/site`)
+- [x] Casiers de préparation, mode séance et notifications push
 - [ ] Commandes d'inscription et de mobilisation depuis Discord
 - [ ] Fiches publiques des personnages et journal public du village
 - [ ] Import des fiches depuis Senshuken (avec l'accord de ses administrateurs)

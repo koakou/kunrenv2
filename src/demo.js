@@ -17,15 +17,15 @@ exports.seedDemo = function seedDemo() {
       return r.id;
     };
     const ids = {
-      kage: mk('kage', 'Kaito Sarutobi', ['admin', 'ninja'], { grade: 'Kage', clan: 'Senju', chakra: ['Katon', 'Doton'], path: 'Ninjutsu', xp: 3000 }),
+      kage: mk('kage', 'Kaito Amano', ['admin', 'ninja'], { grade: 'Kage', clan: 'Senju', chakra: ['Katon', 'Doton'], path: 'Ninjutsu', xp: 3000 }),
       commandant: mk('commandant', 'Renji Nara', ['commandement', 'ninja'], { grade: 'Jonin', clan: 'Nara', chakra: ['Doton'], spec: ['Tacticien'], gifts: 'Manipulation des ombres', xp: 1800 }),
       chefmedic: mk('chefmedic', 'Aiko Hoshina', ['chef', 'instructeur', 'ninja'], { grade: 'Jonin', chakra: ['Suiton'], spec: ['Guérisseur'], xp: 1400 }),
       instructeur: mk('instructeur', 'Daisuke Umeda', ['instructeur', 'ninja'], { grade: 'Chunin', chakra: ['Suiton'], spec: ['Soutien'], xp: 900 }),
       evaluatrice: mk('evaluatrice', 'Mirai Kurogane', ['evaluateur', 'instructeur', 'ninja'], { grade: 'TKJ', chakra: ['Katon'], spec: ['Capture'], xp: 1100 }),
       haru: mk('haru', 'Haru Sakaki', ['ninja'], { grade: 'Genin', chakra: ['Doton'], spec: ['Guérisseur'], xp: 340 }),
-      taro: mk('taro', 'Taro Inuzuka', ['ninja'], { grade: 'Genin', clan: 'Inuzuka', chakra: ['Doton'], spec: ['Éclaireur'], gifts: 'Compagnon ninken', xp: 220 }),
+      taro: mk('taro', 'Taro Kazama', ['ninja'], { grade: 'Genin', chakra: ['Doton'], spec: ['Éclaireur'], xp: 220 }),
       yuki: mk('yuki', 'Yuki Hyûga', ['ninja'], { grade: 'Genin', clan: 'Hyûga', chakra: ['Katon'], spec: ['Sensoriel'], gifts: 'Byakugan', xp: 410 }),
-      choro: mk('choro', 'Choro Akimichi', ['ninja'], { grade: 'Genin confirmé', clan: 'Akimichi', chakra: ['Fûton'], path: 'Kenjutsu, lame lourde', gifts: 'Taiton', spec: ['Ravageur'], xp: 280 }),
+      choro: mk('choro', 'Choro Akimichi', ['ninja'], { grade: 'Genin confirmé', clan: 'Akimichi', chakra: ['Fûton'], path: 'Kenjutsu, lame lourde', gifts: 'Expansion corporelle', spec: ['Ravageur'], xp: 280 }),
       rin: mk('rin', 'Rin Takeda', ['ninja'], { grade: 'Genin', spec: ['Soutien'], xp: 150 }),
       visiteur: mk('visiteur', 'Sora Kibe', [], { grade: 'Étudiant', chakra: ['Fûton'], clan: 'Nara', bio: 'Sort de l\'académie, rêve du bataillon Fûton.' }),
     };
@@ -53,24 +53,24 @@ exports.seedDemo = function seedDemo() {
     ev({ title: 'Premiers soins sur le terrain', course: course('Premiers soins sur le terrain'), at: at(2, 18), inst: ids.chefmedic, cap: 6, loc: 'Hôpital de Konoha' });
     ev({ title: 'Contrôle du chakra', course: course('Contrôle du chakra'), at: at(1, 17), inst: ids.instructeur, cap: 12 });
     ev({ title: 'Fin d\'académie : examen pratique', course: course('Fin d\'académie : examen pratique'), at: at(4, 15), inst: ids.instructeur, cap: 10, loc: 'Académie' });
-    ev({ title: 'Immobilisation et capture', course: course('Immobilisation et capture'), at: at(5, 20), inst: ids.evaluatrice, cap: 5, loc: 'Forêt de la mort' });
+    ev({ title: 'Immobilisation et capture', course: course('Immobilisation et capture'), at: at(5, 20), inst: ids.evaluatrice, cap: 5, loc: 'Forêt interdite' });
     ev({ title: 'Taijutsu du matin', course: course('Taijutsu du matin'), at: at(3, 7), inst: ids.choro, dur: 60 });
     const b1 = bat(cfg.battalionName('base1')).id;
     for (let w = 0; w < 4; w++) ev({ kind: 'entrainement', bat: b1, title: 'Entraînement de bataillon', desc: 'Cohésion, formations de combat, exercices en binôme.', at: at(1 + w * 7, 19), inst: ids.instructeur, mo: true });
     ev({ kind: 'entrainement', bat: med, title: 'Simulation de poste de soins', at: at(6, 19), inst: ids.chefmedic, mo: true, loc: 'Hôpital de Konoha' });
 
     run('INSERT INTO scouting(user_id, author_id, comment, strengths, targets) VALUES (?,?,?,?,?)', ids.haru, ids.chefmedic, 'Contrôle du chakra remarquable, très calme sous la pression.', 'Contrôle fin, sang-froid', JSON.stringify([med]));
-    run('INSERT INTO scouting(user_id, author_id, comment, strengths, targets, status) VALUES (?,?,?,?,?,?)', ids.taro, ids.evaluatrice, 'Pistage excellent avec son ninken, utile pour retrouver une cible.', 'Pistage', JSON.stringify([cap]), 'reetude');
+    run('INSERT INTO scouting(user_id, author_id, comment, strengths, targets, status) VALUES (?,?,?,?,?,?)', ids.taro, ids.evaluatrice, 'Pistage excellent, toujours le premier à retrouver une piste.', 'Pistage', JSON.stringify([cap]), 'reetude');
     run("INSERT INTO applications(user_id, battalion_id, motivation, status) VALUES (?,?,?, 'en_attente')", ids.yuki, med, 'Je veux protéger mes camarades et le Byakugan aide à voir les blessures internes.');
 
-    const op = run("INSERT INTO operations(kind, name, starts_at, location, objectives, status, created_by) VALUES ('guerre', 'Défense de la frontière nord', ?, 'Frontière du Pays du Feu', 'Tenir le col nord et couvrir le repli des éclaireurs.', 'planifiee', ?)", at(7, 20), ids.commandant).id;
+    const op = run("INSERT INTO operations(kind, name, starts_at, location, objectives, status, created_by) VALUES ('guerre', 'Défense de la frontière nord', ?, 'Col du nord', 'Tenir le col nord et couvrir le repli des éclaireurs.', 'planifiee', ?)", at(7, 20), ids.commandant).id;
     run('INSERT INTO operation_battalions(operation_id, battalion_id) VALUES (?,?)', op, war);
     for (const u of core.battalionMembers(war)) run('INSERT OR IGNORE INTO operation_members(operation_id, user_id) VALUES (?,?)', op, u);
-    run("INSERT INTO operations(kind, name, starts_at, location, objectives, status, target_name, target_status, created_by) VALUES ('capture', 'Capture d''un déserteur', ?, 'Vallée de la Fin', 'Ramener la cible vivante pour interrogatoire.', 'planifiee', 'Déserteur de Kiri', 'localisee', ?)", at(3, 22), ids.commandant);
+    run("INSERT INTO operations(kind, name, starts_at, location, objectives, status, target_name, target_status, created_by) VALUES ('capture', 'Capture d''un déserteur', ?, 'Vallée des Brumes', 'Ramener la cible vivante pour interrogatoire.', 'planifiee', 'Déserteur de Kiri', 'localisee', ?)", at(3, 22), ids.commandant);
 
     const sq = run('INSERT INTO squads(name, purpose, leader_id, battalion_id) VALUES (?,?,?,?)', 'Escouade Hayate', 'Captures de drapeau et pistage', ids.taro, b1).id;
     for (const u of [ids.taro, ids.yuki, ids.choro]) run('INSERT OR IGNORE INTO squad_members(squad_id, user_id) VALUES (?,?)', sq, u);
-    run('INSERT INTO announcements(title, body, pinned, author_id) VALUES (?,?,1,?)', 'Ouverture de la plateforme des bataillons', 'Chaque ninja est désormais rattaché à un bataillon. Consultez votre fiche et inscrivez-vous aux cours de la semaine.', ids.kage);
+    run('INSERT INTO announcements(title, body, pinned, author_id) VALUES (?,?,1,?)', 'Ouverture de la plateforme des bataillons', 'Chaque ninja est désormais rattaché à un bataillon. Consultez votre livret et inscrivez-vous aux cours de la semaine.', ids.kage);
     run('INSERT INTO announcements(battalion_id, title, body, author_id) VALUES (?,?,?,?)', med, 'Recrutement ouvert', 'Le bataillon médical recrute. Le test écrit est disponible depuis la page du bataillon.', ids.chefmedic);
   });
   for (const u of all('SELECT id FROM users')) core.checkBadges(u.id);

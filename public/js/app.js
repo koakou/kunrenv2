@@ -13,6 +13,8 @@ import * as admin from './pages/admin.js';
 import * as misc from './pages/misc.js';
 import * as dip from './pages/diplomatie.js';
 import * as msg from './pages/messages.js';
+import * as locker from './pages/locker.js';
+import { listenPush, disablePush } from './push.js';
 import { reveal, checkMilestones } from './fx.js';
 import { initPalette } from './palette.js';
 
@@ -24,6 +26,8 @@ const ROUTES = [
   ['cours/:id', courses.course],
   ['evenements/:id', courses.event],
   ['studio', courses.studio],
+  ['casier', locker.kunrenBoard],
+  ['casier/:id', locker.item],
   ['calendrier', calendar.render],
   ['bataillons', battalions.list],
   ['bataillons/:id', battalions.detail],
@@ -47,6 +51,8 @@ const ROUTES = [
   ['diplomatie/relations', dip.relations],
   ['diplomatie/tresorerie', dip.treasury],
   ['diplomatie/pouvoirs', dip.powers],
+  ['diplomatie/casier', locker.dipBoard],
+  ['diplomatie/casier/:id', locker.item],
   ['messages', msg.inbox],
   ['messages/:id', msg.conversation],
   ['admin', admin.render],
@@ -73,24 +79,25 @@ function navGroups() {
     { href: '#/cours', icon: '巻', label: 'Cours', key: 'cours' },
     { href: '#/calendrier', icon: '暦', label: 'Calendrier', key: 'calendrier' },
     { href: '#/bataillons', icon: '旗', label: 'Bataillons', key: 'bataillons' },
-    { href: '#/classement', icon: '番', label: 'Classement', key: 'classement' },
+    { href: '#/classement', icon: '番', label: 'Tableau d\'honneur', key: 'classement' },
   ] });
   if (me) {
-    const mine = [{ href: '#/fiche', icon: '忍', label: 'Ma fiche', key: 'fiche' }];
+    const mine = [{ href: '#/fiche', icon: '忍', label: 'Mon livret', key: 'fiche' }];
     if (isNinja()) {
       mine.push({ href: '#/candidatures', icon: '志', label: 'Candidatures', key: 'candidatures' });
       mine.push({ href: '#/operations', icon: '戦', label: 'Opérations', key: 'operations' });
       mine.push({ href: '#/escouades', icon: '班', label: 'Escouades', key: 'escouades' });
-      mine.push({ href: '#/ninjas', icon: '名', label: 'Annuaire', key: 'ninjas' });
+      mine.push({ href: '#/ninjas', icon: '名', label: 'Registre', key: 'ninjas' });
     }
     if (isNinja() || (me.spaces || []).length) mine.push({ href: '#/messages', icon: '文', label: 'Messagerie', key: 'messages', badge: me.unreadMessages });
     g.push({ title: 'Mon espace', items: mine });
     if ((me.spaces || []).includes('diplomatie')) g.push({ title: 'Espaces', items: [{ href: '#/diplomatie', icon: '和', label: 'Diplomatie', key: 'diplomatie' }] });
     const staff = [];
-    if (can('event.create') || leads().length || can('attendance.manage')) staff.push({ href: '#/studio', icon: '師', label: 'Studio instructeur', key: 'studio' });
+    if (can('event.create') || leads().length || can('attendance.manage')) staff.push({ href: '#/studio', icon: '師', label: 'Bureau de l\'instruction', key: 'studio' });
+    if (me.locker) staff.push({ href: '#/casier', icon: '箱', label: 'Mon casier', key: 'casier' });
     if (can('scouting.write') || can('scouting.review')) staff.push({ href: '#/reperage', icon: '眼', label: 'Parchemin de repérage', key: 'reperage' });
     if (can('application.decide') || can('test.grade') || leads().length || me.roles.includes('instructeur')) staff.push({ href: '#/recrutement', icon: '判', label: 'Recrutement', key: 'recrutement' });
-    if (can('test.manage') || leads().length) staff.push({ href: '#/tests', icon: '試', label: 'Tests écrits', key: 'tests' });
+    if (can('test.manage') || leads().length) staff.push({ href: '#/tests', icon: '試', label: 'Examens écrits', key: 'tests' });
     if (staff.length) g.push({ title: 'Encadrement', items: staff });
     const adm = [];
     if (can('stats.view') || can('user.manage') || can('admin.site') || can('audit.view') || can('assignment.edit') || can('battalion.admin')) adm.push({ href: '#/admin', icon: '令', label: me.roles.includes('admin') ? 'Administration' : 'Commandement', key: 'admin' });
@@ -108,6 +115,7 @@ function spaceGroups() {
     { href: '#/diplomatie/relations', icon: '盟', label: 'Relations', key: 'diplomatie/relations' },
     ...(a.treasury ? [{ href: '#/diplomatie/tresorerie', icon: '両', label: 'Trésorerie', key: 'diplomatie/tresorerie' }] : []),
     { href: '#/diplomatie/pouvoirs', icon: '権', label: 'Pouvoirs', key: 'diplomatie/pouvoirs' },
+    { href: '#/diplomatie/casier', icon: '箱', label: 'Mon casier', key: 'diplomatie/casier' },
     { href: '#/messages', icon: '文', label: 'Messagerie', key: 'messages', badge: state.me && state.me.unreadMessages },
   ] });
   const poles = ((d && d.poles) || []).filter((p) => p.see);
@@ -126,7 +134,7 @@ function layout() {
   const space = inSpace() && state.dip;
   const groups = space ? spaceGroups() : navGroups();
   const current = navKey();
-  const bottom = space ? [groups[0].items[0], ...groups[1].items.slice(0, 3)] : [groups[0].items[0], groups[0].items[1], groups[0].items[3], me ? { href: '#/fiche', icon: '忍', label: 'Ma fiche', key: 'fiche' } : { href: '#/connexion', icon: '入', label: 'Connexion', key: 'connexion' }];
+  const bottom = space ? [groups[0].items[0], ...groups[1].items.slice(0, 3)] : [groups[0].items[0], groups[0].items[1], groups[0].items[3], me ? { href: '#/fiche', icon: '忍', label: 'Livret', key: 'fiche' } : { href: '#/connexion', icon: '入', label: 'Connexion', key: 'connexion' }];
   return html`
   <a class="skip" href="#main">Aller au contenu</a>
   <header class="topbar">
@@ -138,7 +146,7 @@ function layout() {
       <button class="icon-btn" id="theme-btn" aria-label="Changer de thème" title="Clair / sombre">☾</button>
       ${me ? html`
         <a class="icon-btn bell" href="#/notifications" aria-label="Notifications">🔔${me.unread ? html`<span class="dot">${me.unread > 99 ? '99+' : me.unread}</span>` : ''}</a>
-        <a class="me-chip" href="#/fiche">${avatar(me, 30)}<span>${me.char_name || me.display_name}<small>${me.grade || (isNinja() ? 'Ninja' : 'Visiteur')}</small></span></a>`
+        <a class="me-chip" href="#/fiche">${avatar(me, 30)}<span>${me.char_name || me.display_name}<small>${me.grade || (isNinja() ? 'Ninja' : 'Aspirant')}</small></span></a>`
     : html`<a class="btn primary small" href="#/connexion">Se connecter</a>`}
     </div>
   </header>
@@ -148,11 +156,23 @@ function layout() {
     ${me ? html`<button class="nav-logout" id="logout-btn">Se déconnecter</button>` : ''}
     <p class="side-foot">${s.siteName} · ${s.village}</p>
   </aside>
-  ${s.maintenance ? html`<div class="maint-banner">Mode maintenance actif : ${s.maintenanceMessage}</div>` : ''}
+  <div class="banners">${s.maintenance ? html`<div class="maint-banner">Mode maintenance actif : ${s.maintenanceMessage}</div>` : ''}${flashBanner()}</div>
   <main id="main" tabindex="-1"></main>
   <nav class="bottom-nav" aria-label="Navigation">
     ${bottom.map((i) => html`<a href="${i.href}" data-key="${i.key}" class="${i.key === current ? 'on' : ''}"><span>${i.icon}</span>${i.label}</a>`)}
   </nav>`;
+}
+
+// Annonce flash : bandeau en haut du site tant qu'elle est active (masquable).
+const FLASH_KEY = 'kunren-flash-vu';
+function flashBanner() {
+  const f = state.meta && state.meta.flash;
+  if (!f || localStorage.getItem(FLASH_KEY) === String(f.id)) return '';
+  const link = f.battalion_id ? `#/bataillons/${f.battalion_id}` : '#/annonces';
+  const body = (f.body || '').replace(/\s+/g, ' ').trim();
+  return html`<div class="flash-banner" role="status"><span class="flash-ico" aria-hidden="true">📣</span>
+    <a href="${link}" class="grow"><b>${f.battalion ? `${f.battalion} · ` : ''}${f.title}</b>${body ? html`<span>${body.length > 140 ? body.slice(0, 138) + '…' : body}</span>` : ''}</a>
+    <button class="icon-btn" data-flash-close="${f.id}" aria-label="Masquer l'annonce">✕</button></div>`;
 }
 
 async function loadMeta() {
@@ -190,7 +210,10 @@ function renderShell() {
     syncThemeColor();
   };
   const lo = app.querySelector('#logout-btn');
-  if (lo) lo.onclick = async () => { await api('/auth/logout', { method: 'POST' }); state.me = null; location.hash = '#/'; await refreshMe(); route(); toast('À bientôt.'); };
+  // À la déconnexion, cet appareil cesse de recevoir les notifications de ce compte.
+  if (lo) lo.onclick = async () => { await disablePush().catch(() => {}); await api('/auth/logout', { method: 'POST' }); state.me = null; location.hash = '#/'; await refreshMe(); route(); toast('À bientôt.'); };
+  const fc = app.querySelector('[data-flash-close]');
+  if (fc) fc.onclick = () => { localStorage.setItem(FLASH_KEY, fc.dataset.flashClose); fc.closest('.flash-banner').remove(); };
 }
 
 let renderId = 0;
@@ -206,7 +229,9 @@ export async function route() {
   if ((inSpace() && state.dip ? 'diplomatie' : '') !== shellSpace) renderShell();
   const current = navKey();
   document.querySelectorAll('.sidebar a, .bottom-nav a').forEach((a) => a.classList.toggle('on', a.dataset.key === current));
-  const main = document.getElementById('main');
+  // Zone de page neuve à chaque navigation : les écouteurs de la page précédente disparaissent avec elle.
+  const old = document.getElementById('main');
+  const main = old.cloneNode(false); main.classList.remove('enter'); old.replaceWith(main);
   const m = match(path);
   if (!m) { mount(main, html`<section class="page"><h1>Page introuvable</h1><p><a href="#/">Retour à l'accueil</a></p></section>`); return; }
   mount(main, loading());
@@ -258,6 +283,7 @@ async function pollUnread() {
     document.getElementById('app').innerHTML = `<p class="boot-error">Le serveur ne répond pas (${esc(e.message)}).</p>`; return;
   }
   renderShell();
+  listenPush();
   window.addEventListener('hashchange', route);
   initPalette(() => (inSpace() && state.dip ? spaceGroups() : navGroups()).map((g) => ({ title: g.title || 'Navigation', items: g.items.filter((i) => i.key !== '__back').map((i) => ({ icon: i.icon, label: i.label, href: i.href })) })));
   route();

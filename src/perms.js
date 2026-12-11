@@ -10,7 +10,7 @@ const ROLES = [
 ];
 // « visiteur » = compte sans aucun rôle.
 const PERMS = {
-  'profile.view': 'Avoir une fiche ninja',
+  'profile.view': 'Avoir un livret de ninja',
   'battalion.view_full': 'Voir l\'annuaire complet des bataillons',
   'application.create': 'Candidater à un bataillon spécialisé',
   'event.create': 'Créer des cours et entraînements',
@@ -28,7 +28,7 @@ const PERMS = {
   'squad.manage': 'Gérer toutes les escouades',
   'announcement.general': 'Publier des annonces générales',
   'user.notes': 'Lire et écrire les remarques du staff',
-  'user.manage': 'Modifier les fiches et grades des ninjas',
+  'user.manage': 'Modifier les livrets et grades des ninjas',
   'badge.award': 'Remettre des distinctions',
   'audit.view': 'Consulter le journal',
   'stats.view': 'Voir le tableau de bord',

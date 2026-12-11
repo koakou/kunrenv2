@@ -1,10 +1,11 @@
 // Accueil : bandeau du village, chiffres clés, rendez-vous, cours ouverts, annonces, bataillons.
 import { leaves } from '../fx.js';
 import { api, state, html, mount, isNinja, fmtDateTime, fmtDate, fmtTime, batTag, status, empty, nl2br, ago, toast, fail, on } from '../lib.js';
+import { pushStatus, pushControl } from '../push.js';
 
 function steps(me) {
   const st = !me ? 0 : isNinja() ? 4 : me.fiche_status === 'a_valider' ? 2 : me.char_name && me.chakra.length ? 1 : 1;
-  const items = ['Connexion', 'Fiche personnelle', 'Validation', 'Bataillon'];
+  const items = ['Inscription', 'Livret du ninja', 'Validation', 'Bataillon'];
   return html`<ol class="steps">${items.map((s, i) => html`<li class="${i < st ? 'done' : i === st ? 'now' : ''}"><span>${i + 1}</span>${s}</li>`)}</ol>`;
 }
 
@@ -16,14 +17,14 @@ export async function render(main) {
   const next = events.filter((e) => e.status === 'prevu').slice(0, 6);
   const totalXp = board.ninjas.reduce((a, n) => a + (n.xp || 0), 0);
   let cta;
-  if (!me) cta = html`<p>Connecte-toi, crée ta fiche, et rejoins l'armée de ${s.village}.</p><div class="row"><a class="btn primary" href="#/connexion">Se connecter</a><a class="btn ghost" href="#/cours">Voir les cours ouverts</a></div>`;
+  if (!me) cta = html`<p>Connecte-toi, remplis ton livret de ninja et rejoins l'armée de ${s.village}.</p><div class="row"><a class="btn primary" href="#/connexion">Se connecter</a><a class="btn ghost" href="#/cours">Voir les cours ouverts</a></div>`;
   else if (!isNinja()) {
     cta = me.fiche_status === 'a_valider'
-      ? html`<p>Ta fiche est <b>en attente de validation</b>. En attendant, tu peux suivre les cours ouverts.</p><a class="btn primary" href="#/cours">Voir les cours</a>`
+      ? html`<p>Ton livret est <b>en attente de validation</b>. En attendant, tu peux suivre les cours ouverts.</p><a class="btn primary" href="#/cours">Voir les cours</a>`
       : me.fiche_status === 'refuse'
-        ? html`<p>Ta fiche a été refusée : ${me.fiche_reason}. Corrige-la et renvoie-la.</p><a class="btn primary" href="#/fiche">Modifier ma fiche</a>`
-        : html`<p>Crée ta fiche personnelle : nom, clan, nature de chakra et voie. Un administrateur la valide ensuite.</p><a class="btn primary" href="#/fiche">Créer ma fiche</a>`;
-  } else cta = html`<p>Bon retour, <b>${me.char_name || me.display_name}</b>. ${dash.upcoming.length ? `Prochain rendez-vous : ${dash.upcoming[0].title}, ${fmtDateTime(dash.upcoming[0].starts_at)}.` : 'Aucun cours prévu : choisis-en un.'}</p><div class="row"><a class="btn primary" href="#/cours">Trouver un cours</a><a class="btn ghost" href="#/fiche">Ma fiche</a></div>`;
+        ? html`<p>Ton livret a été refusé : ${me.fiche_reason}. Corrige-le et renvoie-le.</p><a class="btn primary" href="#/fiche">Modifier mon livret</a>`
+        : html`<p>Remplis ton livret de ninja : nom, clan, nature de chakra et voie. Le commandement le valide ensuite.</p><a class="btn primary" href="#/fiche">Remplir mon livret</a>`;
+  } else cta = html`<p>Bon retour, <b>${me.char_name || me.display_name}</b>. ${dash.upcoming.length ? `Prochain rendez-vous : ${dash.upcoming[0].title}, ${fmtDateTime(dash.upcoming[0].starts_at)}.` : 'Aucun cours prévu : choisis-en un.'}</p><div class="row"><a class="btn primary" href="#/cours">Trouver un cours</a><a class="btn ghost" href="#/fiche">Mon livret</a></div>`;
 
   mount(main, html`
   <section class="hero">
@@ -41,8 +42,10 @@ export async function render(main) {
     <div><b data-count="${board.ninjas.length}">${board.ninjas.length}</b><small>ninjas en service</small></div>
     <div><b data-count="${bats.length}">${bats.length}</b><small>bataillons</small></div>
     <div><b data-count="${next.length}">${next.length}</b><small>cours à venir</small></div>
-    <div><b data-count="${totalXp}">${totalXp.toLocaleString('fr-FR')}</b><small>XP gagnée par le village</small></div>
+    <div><b data-count="${totalXp}">${totalXp.toLocaleString('fr-FR')}</b><small>points de mérite gagnés</small></div>
   </section>
+  <div id="push-invite"></div>
+  <section class="village-now" id="village-now" aria-live="polite"><div class="loading"><span class="spinner"></span>Le village s'éveille…</div></section>
 
 
   ${dash && dash.mobilizations.some((m) => m.response === 'en_attente') ? html`
@@ -59,8 +62,8 @@ export async function render(main) {
       ${dash.upcoming.length ? html`<ul class="list">${dash.upcoming.map((e) => html`<li><a href="#/evenements/${e.id}"><b>${e.title}</b><small>${fmtDateTime(e.starts_at)}${e.location ? ' · ' + e.location : ''}</small></a>${e.reg_status === 'attente' ? status('attente') : ''}</li>`)}</ul>` : empty('Aucune inscription à venir.')}
     </section>
     <section class="card">
-      <header class="card-head"><h2>Mes bataillons</h2><a href="#/bataillons">Annuaire</a></header>
-      ${dash.battalions.length ? html`<div class="tags">${dash.battalions.map(batTag)}</div>` : empty(isNinja() ? 'Pas encore d\'affectation.' : 'L\'affectation se fait après validation de ta fiche.')}
+      <header class="card-head"><h2>Mes bataillons</h2><a href="#/bataillons">Tous les bataillons</a></header>
+      ${dash.battalions.length ? html`<div class="tags">${dash.battalions.map(batTag)}</div>` : empty(isNinja() ? 'Pas encore d\'affectation.' : 'L\'affectation se fait après validation de ton livret.')}
       ${dash.applications.length ? html`<h3 class="mt">Mes dossiers en cours</h3><ul class="list">${dash.applications.map((a) => html`<li><a href="#/candidatures/${a.id}"><b>${a.battalion}</b><small>${a.origin === 'convocation' ? 'Convocation' : 'Candidature'}${a.test_deadline && a.status === 'test' ? ' · test avant le ' + fmtDate(a.test_deadline) : ''}</small></a>${status(a.status)}</li>`)}</ul>` : ''}
     </section>` : ''}
     <section class="card">
@@ -76,14 +79,75 @@ export async function render(main) {
   </div>
 
   <section class="mt-l">
-    <header class="section-head"><h2>Les bataillons</h2><a href="#/bataillons">Annuaire complet</a></header>
+    <header class="section-head"><h2>Les bataillons</h2><a href="#/bataillons">Tous les bataillons</a></header>
     <div class="bat-grid">${bats.slice(0, 8).map((b) => html`<a class="bat-card" href="#/bataillons/${b.id}" style="--c:${b.color}">
       <span class="bat-kind">${b.kind === 'base' ? 'Bataillon de base' : 'Spécialisé'}</span><b>${b.name}</b>
       <small>${b.members != null ? `${b.members} membre(s)` : ''}${b.chief ? ` · Chef : ${b.chief}` : ''}</small></a>`)}</div>
   </section>`);
 
   leaves(main.querySelector('.hero-leaves'));
+  villageNow(main.querySelector('#village-now'));
+  if (me && (isNinja() || me.locker) && localStorage.getItem('kunren-push-invite') !== 'non') {
+    pushStatus().then((st) => {
+      const box = main.querySelector('#push-invite'); if (st !== 'off' || !box) return;
+      mount(box, html`<section class="card push-invite"><span class="pi-ico" aria-hidden="true">🔔</span><div class="grow"><b>Ne rate plus rien</b><div id="pi-ctl"></div></div>
+        <button class="icon-btn" id="pi-close" aria-label="Plus tard" title="Plus tard">✕</button></section>`);
+      pushControl(box.querySelector('#pi-ctl'), { compact: true, onDone: () => mount(box, '') });
+      box.querySelector('#pi-close').onclick = () => { localStorage.setItem('kunren-push-invite', 'non'); mount(box, ''); toast('Tu pourras les activer depuis ton livret, rubrique Compte.'); };
+    }).catch(() => {});
+  }
   on(main, 'click', '[data-respond]', async (e, b) => {
     try { await api(`/operations/${b.dataset.respond}/respond`, { method: 'POST', body: { response: b.dataset.r } }); toast('Réponse enregistrée'); render(main); } catch (err) { fail(err); }
   });
+}
+
+// ── En ce moment au village : séances en cours, prochains rendez-vous, nouvelles ──
+function until(ms) {
+  if (ms <= 0) return 'maintenant';
+  const m = Math.floor(ms / 60000); const sec = Math.floor((ms % 60000) / 1000);
+  if (m < 10) return `${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+  if (m < 60) return `${m} min`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h} h ${String(m % 60).padStart(2, '0')}`;
+  const d = Math.floor(h / 24);
+  return `${d} j${h % 24 ? ` ${h % 24} h` : ''}`;
+}
+const end = (e) => new Date(new Date(e.starts_at).getTime() + e.duration_min * 60000).toISOString();
+
+async function villageNow(box) {
+  if (!box) return;
+  let data;
+  try { data = await api('/village/now'); } catch { box.remove(); return; }
+  if (!document.body.contains(box)) return;
+  const { live, next, mine, feed } = data;
+  const mineExtra = mine && !next.some((e) => e.id === mine.id) ? mine : null;
+  mount(box, html`<div class="now-main">
+      <header class="now-head"><span class="now-kanji" aria-hidden="true">今</span><div><p class="eyebrow">En ce moment au village</p>
+        <h2>${live.length ? `${live.length} séance${live.length > 1 ? 's' : ''} en cours` : next.length ? 'Prochains rendez-vous' : 'Calme plat au village'}</h2></div></header>
+      <div class="now-items">
+        ${live.map((e) => html`<a class="now-item live" href="#/evenements/${e.id}" style="--c:${e.color || 'var(--accent)'}"><span class="live-dot" aria-hidden="true"></span>
+          <div class="grow"><b>${e.title}</b><small>En cours · se termine dans <span data-cd="${end(e)}">…</span>${e.location ? ` · ${e.location}` : ''}${e.instructor ? ` · ${e.instructor}` : ''}</small></div></a>`)}
+        ${next.map((e) => html`<a class="now-item" href="#/evenements/${e.id}" style="--c:${e.color || 'var(--accent)'}"><span class="cd-box"><b data-cd="${e.starts_at}">…</b><small>avant le début</small></span>
+          <div class="grow"><b>${e.title}</b><small>${fmtDate(e.starts_at)} · ${fmtTime(e.starts_at)}${e.location ? ` · ${e.location}` : ''}${e.instructor ? ` · ${e.instructor}` : ''}</small>
+          <small>${e.capacity ? `${e.registered}/${e.capacity} places prises` : `${e.registered} inscrit(s)`}${e.battalion ? ` · ${e.battalion}` : ''}</small></div></a>`)}
+        ${mineExtra ? html`<a class="now-item mine" href="#/evenements/${mineExtra.id}"><span class="cd-box"><b data-cd="${mineExtra.starts_at}">…</b><small>avant ta séance</small></span><div class="grow"><b>${mineExtra.title}</b><small>Ta prochaine inscription · ${fmtDateTime(mineExtra.starts_at)}</small></div></a>` : ''}
+        ${!live.length && !next.length && !mineExtra ? html`<p class="muted">Aucune séance prévue pour le moment. Les instructeurs préparent la suite.</p>` : ''}
+      </div></div>
+    <div class="now-feed"><h3>Nouvelles du village</h3>
+      ${feed.length ? html`<ul class="now-list">${feed.map((f) => html`<li><span class="now-ico" style="${f.color ? `--c:${f.color}` : ''}">${f.icon}</span><div><a href="${f.link}">${f.text}</a><small>${ago(f.at)}</small></div></li>`)}</ul>`
+    : html`<p class="muted small">Pas encore de nouvelles.</p>`}</div>`);
+  const tick = () => {
+    if (!document.body.contains(box)) return false;
+    const now = Date.now();
+    box.querySelectorAll('[data-cd]').forEach((el) => {
+      const ms = new Date(el.dataset.cd).getTime() - now;
+      el.textContent = until(ms);
+      el.closest('.now-item')?.classList.toggle('soon', ms > 0 && ms < 15 * 60000);
+    });
+    return true;
+  };
+  tick();
+  clearInterval(box._t); clearTimeout(box._r);
+  box._t = setInterval(() => { if (!tick()) clearInterval(box._t); }, 1000);
+  box._r = setTimeout(() => { if (document.body.contains(box)) { clearInterval(box._t); villageNow(box); } }, 60000);
 }

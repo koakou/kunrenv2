@@ -103,7 +103,7 @@ router.get('/events', h((req, res) => {
                     FROM events e LEFT JOIN battalions b ON b.id = e.battalion_id LEFT JOIN users u ON u.id = e.instructor_id
                     LEFT JOIN courses c ON c.id = e.course_id WHERE ${where.join(' AND ')} ORDER BY e.starts_at LIMIT 500`, ...p);
   const mine = req.user ? new Map(all('SELECT event_id, status FROM registrations WHERE user_id = ?', req.user.id).map((r) => [r.event_id, r.status])) : new Map();
-  res.json(rows.filter((e) => eventVisible(e, req.user)).map((e) => ({ ...e, my_status: mine.get(e.id) || null, can_manage: canManageEvent(req.user, e) })));
+  res.json(rows.filter((e) => eventVisible(e, req.user)).map(({ plan, ...e }) => ({ ...e, has_plan: !!plan, my_status: mine.get(e.id) || null, can_manage: canManageEvent(req.user, e) })));
 }));
 
 router.get('/events/:id', h((req, res) => {
@@ -115,6 +115,8 @@ router.get('/events/:id', h((req, res) => {
   e.registered = get("SELECT COUNT(*) AS n FROM registrations WHERE event_id = ? AND status = 'inscrit'", e.id).n;
   e.waiting = get("SELECT COUNT(*) AS n FROM registrations WHERE event_id = ? AND status = 'attente'", e.id).n;
   e.can_manage = canManageEvent(req.user, e);
+  const plan = core.parse(e.plan, null);
+  e.plan = plan ? (e.can_manage ? plan : { objectifs: plan.objectifs || '', materiel: plan.materiel || '' }) : null;
   if (req.user) {
     const r = get('SELECT * FROM registrations WHERE event_id = ? AND user_id = ?', e.id, req.user.id);
     e.my_status = r ? r.status : null; e.my_registration = r || null;
@@ -157,6 +159,11 @@ router.post('/events', needAuth, h((req, res) => {
     const c = get('SELECT * FROM courses WHERE id = ?', f.course_id);
     if (!c) throw new HttpError(400, 'Cours inconnu');
     if (!f.title) f.title = c.title;
+  }
+  if (req.body.locker_id) {
+    const plan = require('./lockers').planFrom(req.user, req.body.locker_id);
+    f.plan = JSON.stringify(plan);
+    if (!f.description && plan.objectifs) f.description = plan.objectifs.slice(0, 4000);
   }
   const repeat = int(req.body.repeat_weeks, { min: 0, max: 26, name: 'Répétition' }) || 0;
   const series = repeat ? crypto.randomBytes(6).toString('hex') : null;
@@ -205,6 +212,24 @@ router.patch('/events/:id', needAuth, h((req, res) => {
   }
   core.audit(req.user, 'événement modifié', e.title, keys.join(', '));
   res.json({ ok: true });
+}));
+
+// Joindre (ou retirer) le déroulé d'une préparation du casier
+router.post('/events/:id/plan', needAuth, h((req, res) => {
+  const e = loadManaged(req);
+  const plan = req.body.locker_id ? require('./lockers').planFrom(req.user, req.body.locker_id) : null;
+  run('UPDATE events SET plan = ? WHERE id = ?', plan ? JSON.stringify(plan) : null, e.id);
+  res.json({ ok: true, plan });
+}));
+
+// Message rapide aux inscrits (et à la liste d'attente) : notification sur le site, push et Discord si activés
+router.post('/events/:id/notify', needAuth, h((req, res) => {
+  const e = loadManaged(req);
+  const message = str(req.body.message, { max: 500, required: true, name: 'Message' });
+  const users = all("SELECT user_id FROM registrations WHERE event_id = ? AND status IN ('inscrit', 'attente')", e.id).map((r) => r.user_id).filter((u) => u !== req.user.id);
+  core.notify(users, `📣 ${e.title}`, message, `#/evenements/${e.id}`);
+  core.audit(req.user, 'message aux inscrits', e.title, `${users.length} destinataire(s)`);
+  res.json({ ok: true, sent: users.length });
 }));
 
 router.post('/events/:id/cancel', needAuth, h((req, res) => {

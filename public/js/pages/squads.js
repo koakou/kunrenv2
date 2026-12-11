@@ -31,7 +31,7 @@ export async function detail(main, { id }) {
       <div class="row">${s.can_edit ? html`<button class="btn primary small" id="add">Ajouter un membre</button><button class="btn danger small" id="del">Dissoudre</button>` : ''}
         ${member && !s.can_edit ? html`<button class="btn ghost small" id="leave">Quitter</button>` : ''}</div></header>
     <section class="card"><h2>Membres (${s.members.length})</h2>
-      <div class="ninja-grid">${s.members.map((m) => html`<div class="ninja-card"><a href="#/ninjas/${m.id}" class="row">${avatar(m, 40)}<span><b>${m.char_name || m.display_name}</b><br><small>${m.grade || ''} · ${m.xp} XP</small></span></a>
+      <div class="ninja-grid">${s.members.map((m) => html`<div class="ninja-card"><a href="#/ninjas/${m.id}" class="row">${avatar(m, 40)}<span><b>${m.char_name || m.display_name}</b><br><small>${m.grade || ''} · ${m.xp} pts</small></span></a>
         ${m.id === s.leader_id ? pill('Chef', 'accent') : s.can_edit ? html`<button class="icon-btn" data-rm="${m.id}">✕</button>` : ''}</div>`)}</div></section>
   </section>`);
   const reload = () => detail(main, { id });

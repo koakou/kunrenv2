@@ -1,8 +1,9 @@
-// Cours, séances, inscriptions, présences, évaluations et studio instructeur.
+// Cours, séances, inscriptions, présences, évaluations et bureau de l'instruction.
 import {
   api, state, html, raw, mount, can, isNinja, leads, fmtDate, fmtTime, fmtDateTime, toLocalInput, status, pill, empty, nl2br,
   natures, noteChip, catLabel, courseCats, avatar, userLink, batTag, toast, fail, modal, confirmBox, onSubmit, options, checks, userPicker, on, tabs,
 } from '../lib.js';
+import { runSeance, timeline, stepsTotal } from '../seance.js';
 
 
 function eventCard(e) {
@@ -146,6 +147,8 @@ export async function event(main, { id }) {
     </div><div class="row">${action}</div></header>
     <div class="grid-2">
       <section class="card"><h2>Description</h2><p>${nl2br(e.description || 'Pas de description.')}</p>
+        ${!managed && e.plan && e.plan.objectifs && e.plan.objectifs.trim() !== (e.description || '').trim() ? html`<h3>Objectifs</h3><p>${nl2br(e.plan.objectifs)}</p>` : ''}
+        ${!managed && e.plan && e.plan.materiel ? html`<h3>À prévoir</h3><p>${nl2br(e.plan.materiel)}</p>` : ''}
         <dl class="dl"><dt>Places</dt><dd>${e.capacity ? `${e.registered} / ${e.capacity}` : `${e.registered} inscrit(s), sans limite`}${e.waiting ? ` · ${e.waiting} en attente` : ''}</dd>
         ${e.members_only ? html`<dt>Accès</dt><dd>Réservé aux membres du bataillon</dd>` : ''}
         ${e.my_registration && e.my_registration.note ? html`<dt>Ma note</dt><dd>${noteChip(e.my_registration.note)} ${e.my_registration.comment || ''}</dd>` : ''}</dl>
@@ -154,11 +157,22 @@ export async function event(main, { id }) {
       ${managed ? html`<section class="card"><h2>Gestion</h2><div class="row wrap">
         <button class="btn ghost small" id="edit">Modifier</button>
         <button class="btn ghost small" id="add">Ajouter un participant</button>
+        ${e.status === 'prevu' ? html`<button class="btn small" id="notify">📣 Prévenir les inscrits</button>` : ''}
+        ${!e.plan && state.me.locker ? html`<button class="btn ghost small" id="plan-pick">Joindre une préparation</button>` : ''}
         ${e.status === 'prevu' && past ? html`<button class="btn small" id="close">Clôturer la séance</button>` : ''}
         ${e.status === 'prevu' ? html`<button class="btn danger small" id="cancel">Annuler</button>` : ''}
         ${e.course_id ? html`<button class="btn primary small" id="validate">Valider les présents</button>` : ''}
-      </div><p class="muted small mt">Pointe la présence, note de ${scale[0]} à ${scale[scale.length - 1]}, puis valide le cours pour les présents. L'XP est attribuée automatiquement.</p></section>` : ''}
+      </div><p class="muted small mt">Pointe la présence, note de ${scale[0]} à ${scale[scale.length - 1]}, puis valide le cours pour les présents. Le mérite est attribué automatiquement.</p></section>` : ''}
     </div>
+    ${managed && e.plan ? html`<section class="card mt-l plan-card">
+      <div class="card-head"><h2>Déroulé de la séance</h2><span class="muted small">${stepsTotal(e.plan.etapes)} min${e.plan.source_title ? ` · d'après « ${e.plan.source_title} »` : ''}</span></div>
+      ${(e.plan.etapes || []).length ? timeline(e.plan.etapes) : html`<p class="muted">La préparation jointe n'a pas encore d'étapes.</p>`}
+      ${e.plan.objectifs ? html`<details class="mt"><summary>Objectifs, points clés et questions</summary>
+        ${[['Objectifs', e.plan.objectifs], ['Points clés', e.plan.points_cles], ['Exercices', e.plan.exercices], ['Questions pour vérifier', e.plan.questions], ['Matériel', e.plan.materiel]].filter(([, v]) => v).map(([t, v]) => html`<h3>${t}</h3><p>${nl2br(v)}</p>`)}</details>` : ''}
+      <div class="row wrap mt">${(e.plan.etapes || []).length ? html`<button class="btn primary" id="seance">▶ Lancer la séance</button>` : ''}
+        ${e.plan.source_id && state.me.locker ? html`<a class="btn ghost small" href="#/casier/${e.plan.source_id}">Ouvrir la préparation</a><button class="btn ghost small" id="plan-sync" title="Reprendre la dernière version de la préparation">Actualiser</button>` : ''}
+        ${state.me.locker ? html`<button class="btn ghost small" id="plan-pick">Changer</button>` : ''}
+        <button class="btn ghost small danger-text" id="plan-del">Retirer</button></div></section>` : ''}
     ${managed ? html`<section class="card mt-l">
       <header class="card-head"><h2>Participants (${parts.filter((p) => p.status === 'inscrit').length})</h2>
         <div class="row"><button class="btn ghost small" data-all="present">Tous présents</button></div></header>
@@ -174,7 +188,7 @@ export async function event(main, { id }) {
             ${can('assignment.edit') ? html`<button class="icon-btn" title="Placer dans un bataillon" data-place="${p.user_id}">旗</button>` : ''}</td>
         </tr>`)}</tbody></table></div>` : empty('Personne n\'est inscrit pour l\'instant.')}
     </section>
-    ${ranked.length ? html`<section class="card mt-l"><h2>Classement de la séance</h2>
+    ${ranked.length ? html`<section class="card mt-l"><h2>Les meilleurs de la séance</h2>
       <p class="muted small">Les meilleurs éléments, triés par note. Signale-les sur le parchemin ou place-les directement dans un bataillon.</p>
       <ol class="rank">${ranked.map((p) => html`<li>${noteChip(p.note)} ${userLink(p)} <span class="muted small">${p.comment || ''}</span></li>`)}</ol></section>` : ''}` : ''}
   </section>`);
@@ -199,6 +213,12 @@ export async function event(main, { id }) {
   on(main, 'click', '[data-scout]', (ev, b) => scoutForm(b.dataset.scout, parts.find((p) => String(p.user_id) === b.dataset.scout)));
   on(main, 'click', '[data-place]', (ev, b) => placeForm(b.dataset.place, parts.find((p) => String(p.user_id) === b.dataset.place)));
   main.querySelector('#edit').onclick = () => eventForm({ ev: e, done: reload });
+  const $ = (sel) => main.querySelector(sel);
+  if ($('#notify')) $('#notify').onclick = () => notifyForm(e);
+  if ($('#seance')) $('#seance').onclick = () => runSeance({ titre: e.title, ...e.plan });
+  if ($('#plan-pick')) $('#plan-pick').onclick = () => planPicker(e, reload);
+  if ($('#plan-sync')) $('#plan-sync').onclick = async () => { try { await api(`/events/${id}/plan`, { method: 'POST', body: { locker_id: e.plan.source_id } }); toast('Déroulé actualisé'); reload(); } catch (err) { fail(err); } };
+  if ($('#plan-del')) $('#plan-del').onclick = async () => { if (await confirmBox('Retirer le déroulé de cette séance ? La préparation reste dans le casier.')) { await api(`/events/${id}/plan`, { method: 'POST', body: { locker_id: null } }).catch(fail); reload(); } };
   main.querySelector('#add').onclick = () => {
     const m = modal('Ajouter un participant', html`<form class="form" id="af">${userPicker()}<div class="actions"><button class="btn primary" type="submit">Ajouter</button></div></form>`);
     onSubmit(m.el.querySelector('#af'), async (d) => { if (!d.user_id) throw new Error('Choisis un ninja dans la liste'); await api(`/events/${id}/participants`, { method: 'POST', body: d }); m.close(); reload(); });
@@ -220,6 +240,57 @@ export async function event(main, { id }) {
     const r = await api(`/events/${id}/validate`, { method: 'POST', body: { user_ids: present.map((p) => p.user_id) } }).catch(fail);
     if (r) { toast(`${r.results.filter((x) => x.ok).length} validation(s)`); reload(); }
   };
+}
+
+function notifyForm(e) {
+  const n = (e.registered || 0) + (e.waiting || 0);
+  const quick = [
+    `On commence dans 10 minutes${e.location ? ` : rendez-vous ${e.location}` : ''}.`,
+    'Petit retard : on commence dans 15 minutes.',
+    'Changement de lieu : ',
+    ...(e.plan && e.plan.materiel ? [`Pensez à prévoir : ${e.plan.materiel.split('\n')[0]}`] : []),
+    'Merci à tous pour votre présence !',
+  ];
+  const m = modal('Prévenir les inscrits', html`<form class="form" id="nf">
+    <p class="muted small">${n ? `${n} personne(s) inscrite(s) ou en liste d'attente` : 'Personne n\'est inscrit pour l\'instant'}. Le message arrive en notification sur le site, sur le téléphone de ceux qui ont activé les notifications, et en message privé Discord si le bot est réglé pour.</p>
+    <div class="chips">${quick.map((q) => html`<button type="button" class="chip" data-q="${q}">${q.length > 50 ? q.slice(0, 48) + '…' : q}</button>`)}</div>
+    <label class="field"><span>Message</span><textarea name="message" rows="3" maxlength="500" required></textarea></label>
+    <div class="actions"><button class="btn ghost" type="button" data-close>Annuler</button><button class="btn primary" type="submit">📣 Envoyer</button></div></form>`);
+  const ta = m.el.querySelector('textarea');
+  on(m.el, 'click', '[data-q]', (ev, b) => { ta.value = b.dataset.q; ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); });
+  onSubmit(m.el.querySelector('#nf'), async (d) => {
+    const r = await api(`/events/${e.id}/notify`, { method: 'POST', body: d });
+    m.close(); toast(r.sent ? `Message envoyé à ${r.sent} personne(s)` : 'Personne à prévenir pour l\'instant');
+  });
+}
+
+/** Préparations utilisables pour une séance : les miennes, puis celles partagées par l'instruction. */
+async function preparations() {
+  if (!state.me || !state.me.locker) return [];
+  const d = await api('/locker/kunren').catch(() => null);
+  if (!d) return [];
+  return [...d.mine.filter((x) => x.kind === 'preparation').map((x) => ({ ...x, group: 'mine' })), ...d.shared.filter((x) => x.kind === 'preparation').map((x) => ({ ...x, group: 'shared' }))];
+}
+const prepOption = (p, sel) => html`<option value="${p.id}" ${String(p.id) === String(sel ?? '') ? raw('selected') : ''}>${p.title}${p.duree ? ` · ${p.duree} min` : ''}${p.group === 'shared' ? ` (${p.owner})` : ''}</option>`;
+const prepSelect = (preps, sel, name = 'locker_id') => html`<select name="${name}" data-num id="ef-prep"><option value="">— Aucune</option>
+  ${preps.some((p) => p.group === 'mine') ? html`<optgroup label="Mon casier">${preps.filter((p) => p.group === 'mine').map((p) => prepOption(p, sel))}</optgroup>` : ''}
+  ${preps.some((p) => p.group === 'shared') ? html`<optgroup label="Bibliothèque de l'instruction">${preps.filter((p) => p.group === 'shared').map((p) => prepOption(p, sel))}</optgroup>` : ''}</select>`;
+
+async function planPicker(e, done) {
+  const preps = await preparations();
+  if (!preps.length) {
+    modal('Joindre une préparation', html`<p>Ton casier ne contient encore aucune préparation de cours.</p><div class="actions"><a class="btn primary" href="#/casier?nouveau=cours">Préparer un cours</a></div>`);
+    return;
+  }
+  const m = modal('Joindre une préparation', html`<form class="form" id="pp">
+    <p class="muted small">Le déroulé de la préparation (étapes, objectifs, questions) est copié dans la séance. Tu pourras lancer le mode séance avec le minuteur. Les inscrits ne voient que les objectifs et le matériel à prévoir.</p>
+    <label class="field"><span>Préparation</span>${prepSelect(preps, e.plan && e.plan.source_id)}</label>
+    <div class="actions"><button class="btn ghost" type="button" data-close>Annuler</button><button class="btn primary" type="submit">Joindre</button></div></form>`);
+  onSubmit(m.el.querySelector('#pp'), async (d) => {
+    if (!d.locker_id) throw new Error('Choisis une préparation');
+    await api(`/events/${e.id}/plan`, { method: 'POST', body: { locker_id: d.locker_id } });
+    m.close(); toast('Déroulé joint à la séance'); done();
+  });
 }
 
 export async function scoutForm(userId, u) {
@@ -246,14 +317,15 @@ export async function placeForm(userId, u, done) {
   });
 }
 
-export async function eventForm({ ev = null, courseId = null, battalionId = null, done } = {}) {
-  const [courses, bats] = await Promise.all([api('/courses'), api('/battalions')]);
+export async function eventForm({ ev = null, courseId = null, battalionId = null, lockerId = null, done } = {}) {
+  const [courses, bats, preps] = await Promise.all([api('/courses'), api('/battalions'), ev ? [] : preparations()]);
   const manageable = bats.filter((b) => b.can_manage || can('event.create'));
   const m = modal(ev ? 'Modifier la séance' : 'Programmer une séance', html`<form class="form" id="ef">
     <div class="grid-2">
       <label class="field"><span>Type</span><select name="kind">${options(['cours', 'entrainement'], ev ? ev.kind : battalionId ? 'entrainement' : 'cours', { label: (k) => (k === 'cours' ? 'Cours' : 'Entraînement de bataillon') })}</select></label>
       <label class="field"><span>Cours du catalogue</span><select name="course_id" data-num id="ef-course">${options(courses, ev ? ev.course_id : courseId, { empty: '— Aucun (séance libre)', value: (c) => c.id, label: (c) => c.title })}</select></label>
     </div>
+    ${preps.length ? html`<label class="field"><span>Préparation du casier (déroulé de la séance)</span>${prepSelect(preps, lockerId)}</label>` : ''}
     <label class="field"><span>Titre</span><input name="title" id="ef-title" required maxlength="120" value="${ev ? ev.title : ''}"></label>
     <label class="field"><span>Description</span><textarea name="description" rows="3">${ev ? ev.description || '' : ''}</textarea></label>
     <div class="grid-3">
@@ -270,6 +342,13 @@ export async function eventForm({ ev = null, courseId = null, battalionId = null
   const sel = m.el.querySelector('#ef-course'); const title = m.el.querySelector('#ef-title');
   sel.addEventListener('change', () => { const c = courses.find((x) => String(x.id) === sel.value); if (c && !title.value) title.value = c.title; });
   if (courseId && !ev) { const c = courses.find((x) => String(x.id) === String(courseId)); if (c) title.value = c.title; }
+  const prep = m.el.querySelector('#ef-prep');
+  const fromPrep = (force) => {
+    const p = preps.find((x) => String(x.id) === prep.value); if (!p) return;
+    if (force || !title.value) title.value = p.title;
+    const dur = m.el.querySelector('[name=duration_min]'); if (p.duree) dur.value = p.duree;
+  };
+  if (prep) { prep.addEventListener('change', () => fromPrep(false)); if (lockerId) fromPrep(true); }
   onSubmit(m.el.querySelector('#ef'), async (d) => {
     if (ev) await api(`/events/${ev.id}`, { method: 'PATCH', body: d });
     else { const r = await api('/events', { method: 'POST', body: d }); if (!done) { m.close(); location.hash = `#/evenements/${r.id}`; return; } }
@@ -277,20 +356,22 @@ export async function eventForm({ ev = null, courseId = null, battalionId = null
   });
 }
 
-// ── Studio instructeur ───────────────────────────────────────────────────
+// ── Bureau de l'instruction ──────────────────────────────────────────────
 export async function studio(main, { query }) {
   if (!state.me) { const e = new Error('Connexion requise'); e.status = 401; throw e; }
-  const [mine, courses] = await Promise.all([api('/events?mine=1&past=1&cancelled=1'), api('/courses?all=1')]);
+  const [mine, courses, locker] = await Promise.all([api('/events?mine=1&past=1&cancelled=1'), api('/courses?all=1'), state.me.locker ? api('/locker/kunren').catch(() => null) : null]);
+  const { lockerSummary } = locker ? await import('./locker.js') : {};
   const now = Date.now();
   const up = mine.filter((e) => new Date(e.starts_at).getTime() >= now - 3 * 3600000 && e.status === 'prevu');
   const todo = mine.filter((e) => new Date(e.starts_at).getTime() < now && e.status === 'prevu');
   const done = mine.filter((e) => e.status !== 'prevu').reverse().slice(0, 30);
   const myCourses = courses.filter((c) => c.created_by === state.me.id || can('attendance.manage'));
   mount(main, html`<section class="page">
-    <header class="page-head"><div><h1>Studio instructeur</h1><p class="muted">Programme tes séances, pointe les présences, évalue de ${state.meta.settings.evalScale[0]} à ${state.meta.settings.evalScale.at(-1)} et repère les meilleurs.</p></div>
+    <header class="page-head"><div><p class="eyebrow">Instruction</p><h1>Bureau de l'instruction</h1><p class="muted">Prépare tes cours dans ton casier, programme les séances, pointe les présences, évalue de ${state.meta.settings.evalScale[0]} à ${state.meta.settings.evalScale.at(-1)} et repère les meilleurs.</p></div>
       <div class="row">${can('event.create') ? html`<button class="btn ghost" id="new-course">Nouveau cours au catalogue</button>` : ''}<button class="btn primary" id="new-ev">Programmer une séance</button></div></header>
     ${todo.length ? html`<section class="card warn-card"><h2>À pointer (${todo.length})</h2><p class="muted small">Ces séances sont passées mais pas clôturées.</p><div class="event-list compact">${todo.map(eventCard)}</div></section>` : ''}
-    <div class="grid-2 mt-l">
+    <div class="grid-2 mt-l top-aligned">
+      ${locker ? lockerSummary(locker, 'kunren') : ''}
       <section class="card"><h2>Mes prochaines séances</h2>${up.length ? html`<div class="event-list compact">${up.map(eventCard)}</div>` : empty('Rien de programmé.')}</section>
       <section class="card"><h2>Catalogue ${can('attendance.manage') ? '' : '(mes cours)'}</h2>
         ${myCourses.length ? html`<ul class="list">${myCourses.map((c) => html`<li><a href="#/cours/${c.id}"><b>${c.title}</b><small>${catLabel(c.category)} · ${c.official ? 'officiel' : 'communautaire'}${c.active ? '' : ' · masqué'}</small></a><button class="btn small ghost" data-prog="${c.id}">Programmer</button></li>`)}</ul>` : empty('Tu n\'as pas encore créé de cours.')}</section>

@@ -1,4 +1,4 @@
-// Logique métier partagée : sessions, droits, journal, notifications, affectations, XP.
+// Logique métier partagée : sessions, droits, journal, notifications, affectations, mérite (XP).
 const crypto = require('crypto');
 const { all, get, run, getSetting } = require('./db');
 const { PERMS } = require('./perms');
@@ -78,6 +78,8 @@ function notify(userIds, title, body, link) {
   for (const id of ids) run('INSERT INTO notifications(user_id, title, body, link) VALUES (?,?,?,?)', id, title, body || null, link || null);
   // Copie en message privé Discord si le bot est connecté et l'option active (sans effet sinon)
   try { require('./discord/bot').notifyDM(ids, title, body, link); } catch { /* le site continue sans Discord */ }
+  // Notification push sur les appareils où le joueur l'a activée
+  try { require('./push').send(ids, { title, body, link }); } catch { /* le site continue sans push */ }
   return ids.length;
 }
 async function discord(content, embed) {
@@ -156,7 +158,7 @@ function promoteToNinja(userId, actor, reason) {
     const u = get('SELECT grade FROM users WHERE id = ?', userId);
     if (!u.grade && grades.length > 1) run('UPDATE users SET grade = ? WHERE id = ?', grades[1], userId);
     audit(actor, 'accès ninja', `#${userId}`, reason);
-    notify(userId, 'Bienvenue dans l\'armée', 'Ton accès ninja est validé. Ta fiche est maintenant disponible.', '#/fiche');
+    notify(userId, 'Bienvenue dans l\'armée', 'Ton livret est validé : te voilà ninja du village.', '#/fiche');
   }
   return autoAssignBase(userId, actor);
 }

@@ -16,8 +16,14 @@ router.get('/meta', (req, res) => {
     unread: get('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND read_at IS NULL', req.user.id).n,
     unreadMessages: require('./messages').unreadCount(req.user),
     spaces: require('./poles').spaceAccess(req.user).enter ? ['diplomatie'] : [],
+    locker: require('./lockers').canUse(req.user, 'kunren'),
+    push: require('../push').count(req.user.id),
   } : null;
-  res.json({ settings, roles: ROLES, perms: PERMS, me, clans: all('SELECT id, name, gifts FROM clans ORDER BY name'), families: all('SELECT id, name, kind, description FROM families ORDER BY name') });
+  // Annonce flash en cours (bandeau en haut du site) : générale, ou d'un bataillon du joueur
+  const flash = get(`SELECT a.id, a.title, a.body, a.battalion_id, b.name AS battalion FROM announcements a LEFT JOIN battalions b ON b.id = a.battalion_id
+                     WHERE a.flash_until > ? AND (a.battalion_id IS NULL OR a.battalion_id IN (SELECT battalion_id FROM assignments WHERE user_id = ? AND end_at IS NULL))
+                     ORDER BY a.created_at DESC, a.id DESC LIMIT 1`, new Date().toISOString(), req.user ? req.user.id : 0) || null;
+  res.json({ settings, roles: ROLES, perms: PERMS, me, flash, clans: all('SELECT id, name, gifts FROM clans ORDER BY name'), families: all('SELECT id, name, kind, description FROM families ORDER BY name') });
 });
 
 function fullProfile(id, viewer) {
@@ -90,11 +96,11 @@ router.patch('/me', needAuth, h((req, res) => {
 // Fiche personnelle : le visiteur la remplit puis la soumet ; le staff la valide (accès ninja) ou la refuse.
 router.post('/me/fiche/submit', needAuth, h((req, res) => {
   const u = req.user;
-  if (core.isNinja(u)) throw new HttpError(400, 'Ta fiche est déjà validée');
+  if (core.isNinja(u)) throw new HttpError(400, 'Ton livret est déjà validé');
   if (!u.char_name || !u.chakra.length) throw new HttpError(400, 'Renseigne au moins le nom du personnage et sa nature de chakra');
   run("UPDATE users SET fiche_status = 'a_valider', fiche_reason = NULL WHERE id = ?", u.id);
   const staff = all("SELECT DISTINCT r.user_id FROM user_roles r LEFT JOIN role_permissions p ON p.role = r.role WHERE r.role = 'admin' OR p.perm = 'user.manage'").map((x) => x.user_id);
-  core.notify(staff, 'Fiche à valider', u.char_name, '#/admin/fiches');
+  core.notify(staff, 'Livret à valider', u.char_name, '#/admin/fiches');
   core.audit(u, 'fiche soumise', u.char_name);
   res.json({ ok: true });
 }));
@@ -109,7 +115,7 @@ router.post('/users/:id/fiche', needPerm('user.manage'), h((req, res) => {
   if (req.body.decision === 'valide') {
     const grade = req.body.grade && getSetting('grades').includes(req.body.grade) ? req.body.grade : null;
     if (grade) run('UPDATE users SET grade = ? WHERE id = ?', grade, id);
-    const b = core.promoteToNinja(id, req.user, 'Fiche personnelle validée');
+    const b = core.promoteToNinja(id, req.user, 'Livret validé');
     return res.json({ ok: true, battalion: b ? b.name : null });
   }
   const reason = str(req.body.reason, { max: 500, required: true, name: 'Motif du refus' });
@@ -131,7 +137,7 @@ router.get('/me/dashboard', needAuth, h((req, res) => {
   const uid = req.user.id;
   res.json({
     upcoming: all(`SELECT e.*, r.status AS reg_status FROM registrations r JOIN events e ON e.id = r.event_id
-                   WHERE r.user_id = ? AND r.status != 'annule' AND e.status = 'prevu' AND e.starts_at >= ? ORDER BY e.starts_at LIMIT 8`, uid, now),
+                   WHERE r.user_id = ? AND r.status != 'annule' AND e.status = 'prevu' AND e.starts_at >= ? ORDER BY e.starts_at LIMIT 8`, uid, now).map(({ plan, ...e }) => e),
     battalions: core.activeBattalions(uid).map((b) => ({ id: b.id, name: b.name, kind: b.kind, color: b.color })),
     applications: all(`SELECT a.id, a.status, a.origin, a.test_deadline, b.name AS battalion FROM applications a JOIN battalions b ON b.id = a.battalion_id
                        WHERE a.user_id = ? AND a.status IN ('en_attente','test','rendu') ORDER BY a.created_at DESC`, uid),

@@ -42,7 +42,7 @@ router.get('/battalions/:id', h((req, res) => {
   const out = {
     ...b, chief: b.chief_name || b.chief_display || null,
     member_count: core.memberCount(b.id),
-    upcoming: all("SELECT * FROM events WHERE battalion_id = ? AND status = 'prevu' AND starts_at >= ? ORDER BY starts_at LIMIT 10", b.id, now),
+    upcoming: all("SELECT * FROM events WHERE battalion_id = ? AND status = 'prevu' AND starts_at >= ? ORDER BY starts_at LIMIT 10", b.id, now).map(({ plan, ...e }) => e),
     courses: all('SELECT id, title, category FROM courses WHERE unlock_battalion_id = ? AND active = 1', b.id),
     test: get('SELECT id, title, duration_min FROM tests WHERE battalion_id = ? AND active = 1', b.id) || null,
   };

@@ -176,10 +176,16 @@ export function announceForm(battalionId, done) {
   const m = modal(battalionId ? 'Annonce au bataillon' : 'Annonce générale', html`<form class="form" id="nf">
     <label class="field"><span>Titre</span><input name="title" required maxlength="140"></label>
     <label class="field"><span>Message</span><textarea name="body" rows="5"></textarea></label>
+    <label class="field"><span>Bandeau flash en haut du site</span><select name="flash_hours" data-num>${options([0, 6, 24, 72, 168], 0, { label: (h) => (h ? `Oui, pendant ${h < 48 ? `${h} h` : `${h / 24} jours`}` : 'Non') })}</select></label>
     <label class="check"><input type="checkbox" name="pinned"><span>Épingler</span></label>
-    <label class="check"><input type="checkbox" name="notify" checked><span>Notifier les ninjas concernés</span></label>
-    <label class="check"><input type="checkbox" name="discord"><span>Publier aussi sur Discord (webhook)</span></label>
+    <label class="check"><input type="checkbox" name="notify" checked><span>Notifier ${battalionId ? 'les membres du bataillon' : 'tous les ninjas'} (site, téléphone, Discord selon leurs réglages)</span></label>
+    <label class="check"><input type="checkbox" name="discord"><span>Publier aussi sur le salon Discord (webhook)</span></label>
     <div class="actions"><button class="btn ghost" type="button" data-close>Annuler</button><button class="btn primary" type="submit">Publier</button></div></form>`);
-  onSubmit(m.el.querySelector('#nf'), async (d) => { await api('/announcements', { method: 'POST', body: { ...d, battalion_id: battalionId || null } }); m.close(); toast('Annonce publiée'); done && done(); });
+  onSubmit(m.el.querySelector('#nf'), async (d) => {
+    await api('/announcements', { method: 'POST', body: { ...d, battalion_id: battalionId || null } });
+    m.close(); toast(d.flash_hours ? 'Annonce publiée, avec le bandeau flash' : 'Annonce publiée');
+    if (d.flash_hours) { localStorage.removeItem('kunren-flash-vu'); await refreshMe(); }
+    done && done();
+  });
 }
 export { raw };

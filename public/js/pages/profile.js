@@ -6,11 +6,12 @@ import {
 import { refreshMe } from '../app.js';
 import { scoutForm, placeForm } from './courses.js';
 import { checkMilestones } from '../fx.js';
+import { pushControl } from '../push.js';
 
 // Barre de progression vers le grade suivant (repère visuel basé sur l'XP, paliers de 250).
 function xpBar(p) {
   const step = 250; const into = (p.xp || 0) % step;
-  return html`<div class="xp-bar" title="${into}/${step} XP avant le prochain palier"><span style="width:${(into / step) * 100}%"></span></div><small class="muted">Palier ${Math.floor((p.xp || 0) / step) + 1}</small>`;
+  return html`<div class="xp-bar" title="${into}/${step} points de mérite avant le prochain échelon"><span style="width:${(into / step) * 100}%"></span></div><small class="muted">Échelon ${Math.floor((p.xp || 0) / step) + 1}</small>`;
 }
 
 function sheet(p, { self }) {
@@ -19,13 +20,13 @@ function sheet(p, { self }) {
   <header class="ninja-hero">
     ${avatar(p, 84)}
     <div class="grow">
-      <p class="eyebrow">${p.roles.length ? p.roles.map((r) => state.meta.roles.find((x) => x.key === r)?.label || r).join(' · ') : 'Visiteur'}${p.status === 'suspendu' ? ' · SUSPENDU' : ''}</p>
+      <p class="eyebrow">${p.roles.length ? p.roles.map((r) => state.meta.roles.find((x) => x.key === r)?.label || r).join(' · ') : 'Aspirant'}${p.status === 'suspendu' ? ' · SUSPENDU' : ''}</p>
       <h1>${p.char_name || p.display_name}</h1>
       <div class="row wrap">${p.grade ? html`<span class="grade-chip">${p.grade}</span>` : ''}${natures(p.chakra)}${p.path ? pill(p.path) : ''}
-        ${p.gifts ? pill('Kekkei Genkai : ' + p.gifts, 'accent') : ''}${p.clan ? pill('Clan ' + p.clan.name) : ''}${p.family ? html`<span class="pill" title="${p.family.description || ''}">Famille ${p.family.name}${p.family.kind && p.family.kind !== 'Famille' ? ` · ${p.family.kind}` : ''}</span>` : ''}</div>
+        ${p.gifts ? pill('Don héréditaire : ' + p.gifts, 'accent') : ''}${p.clan ? pill('Clan ' + p.clan.name) : ''}${p.family ? html`<span class="pill" title="${p.family.description || ''}">Famille ${p.family.name}${p.family.kind && p.family.kind !== 'Famille' ? ` · ${p.family.kind}` : ''}</span>` : ''}</div>
       <div class="row wrap mt">${p.battalions.map(batTag)}</div>
     </div>
-    <div class="stat-col"><div class="big-stat"><b data-count="${p.xp}">${p.xp}</b><small>XP</small></div>${xpBar(p)}</div>
+    <div class="stat-col"><div class="big-stat"><b data-count="${p.xp}">${p.xp}</b><small>points de mérite</small></div>${xpBar(p)}</div>
   </header>
   <div class="stats-row">
     <div class="stat"><b data-count="${p.stats.presences}">${p.stats.presences}</b><small>présences</small></div>
@@ -36,7 +37,7 @@ function sheet(p, { self }) {
   </div>
   <div class="grid-2">
     <section class="card"><h2>Présentation</h2>${p.bio ? html`<p>${nl2br(p.bio)}</p>` : html`<p class="muted">${self ? 'Ajoute une courte description de ton personnage.' : 'Pas de description.'}</p>`}
-      ${p.story ? html`<details><summary>Histoire du personnage</summary><p>${nl2br(p.story)}</p></details>` : ''}
+      ${p.story ? html`<details><summary>Parcours</summary><p>${nl2br(p.story)}</p></details>` : ''}
       ${p.specialties.length ? html`<h3>Spécialités</h3><div class="tags">${p.specialties.map((x) => pill(x))}</div>` : ''}
       ${p.squads.length ? html`<h3>Escouades</h3><div class="tags">${p.squads.map((x) => html`<a class="pill" href="#/escouades/${x.id}">${x.name}</a>`)}</div>` : ''}
     </section>
@@ -62,9 +63,9 @@ export async function me(main) {
   const editableFiche = !ninja && p.fiche_status !== 'a_valider';
   mount(main, html`<section class="page">
     ${!ninja ? html`<section class="card fiche-card">
-      <header class="card-head"><h2>Ma fiche personnelle</h2>${status(p.fiche_status)}</header>
+      <header class="card-head"><h2>Mon livret de ninja</h2>${status(p.fiche_status)}</header>
       ${p.fiche_status === 'refuse' ? html`<p class="bad-text">Refusée : ${p.fiche_reason}</p>` : ''}
-      ${p.fiche_status === 'a_valider' ? html`<p>Ta fiche est envoyée. Un administrateur va la valider : tu recevras une notification et tu seras affecté à un bataillon de base.</p>` : html`
+      ${p.fiche_status === 'a_valider' ? html`<p>Ton livret est envoyé. Le commandement va le valider : tu recevras une notification et tu seras affecté à un bataillon de base.</p>` : html`
       <p class="muted">Ton nom, ton clan, ta famille, ta nature de chakra et ta voie. Une seule nature avant le grade ${s.secondNatureMinGrade}.</p>
       <form class="form" id="ff">
         <div class="grid-2">
@@ -73,7 +74,7 @@ export async function me(main) {
           <label class="field"><span>Famille</span><select name="family_id" data-num>${options(state.meta.families || [], p.family && p.family.id, { empty: '—', value: (f) => f.id, label: (f) => f.name })}</select></label>
           <label class="field"><span>Nature de chakra</span><select name="nature" required>${options(s.chakraNatures, p.chakra[0], { empty: 'Choisir…' })}</select></label>
           <label class="field"><span>Voie</span><select name="path">${options(s.paths, p.path, { empty: '—' })}</select></label>
-          <label class="field"><span>Kekkei Genkai (s'il y en a)</span><input name="gifts" maxlength="200" value="${p.gifts || ''}" placeholder="Sans Kekkei Genkai"></label>
+          <label class="field"><span>Don héréditaire (s'il y en a)</span><input name="gifts" maxlength="200" value="${p.gifts || ''}" placeholder="Aucun"></label>
         </div>
         <label class="field"><span>Description courte</span><textarea name="bio" rows="3" maxlength="1000">${p.bio || ''}</textarea></label>
         <div class="actions"><button class="btn ghost" type="submit" name="save">Enregistrer</button><button class="btn primary" type="button" id="submit-fiche">Envoyer pour validation</button></div>
@@ -81,20 +82,24 @@ export async function me(main) {
     </section>` : ''}
     ${sheet(p, { self: true })}
     ${ninja ? html`<section class="card mt-l"><h2>Modifier ma présentation</h2><form class="form" id="bf">
-      <label class="field"><span>Pseudo affiché</span><input name="display_name" maxlength="60" value="${p.display_name}"></label>
+      <label class="field"><span>Nom d'usage</span><input name="display_name" maxlength="60" value="${p.display_name}"></label>
       <label class="field"><span>Description</span><textarea name="bio" rows="3" maxlength="1000">${p.bio || ''}</textarea></label>
-      <label class="field"><span>Histoire du personnage</span><textarea name="story" rows="6" maxlength="8000">${p.story || ''}</textarea></label>
+      <label class="field"><span>Parcours</span><textarea name="story" rows="6" maxlength="8000">${p.story || ''}</textarea></label>
       <p class="muted small">Le grade, les natures, le clan, la famille et les bataillons sont modifiés par le staff.</p>
       <div class="actions"><button class="btn primary" type="submit">Enregistrer</button></div></form></section>` : ''}
     <section class="card mt-l"><h2>Compte</h2>
       <p class="small">${p.discord ? '✔ Compte lié à Discord.' : 'Compte local.'} ${p.has_password ? 'Mot de passe défini.' : 'Pas de mot de passe (connexion Discord uniquement).'}</p>
-      ${p.discord && s.discordDM ? html`<label class="check small"><input type="checkbox" id="dm-pref" ${p.discord_dm ? raw('checked') : ''}><span>Recevoir mes notifications Kunren en message privé Discord</span></label>` : ''}
+      <h3>Notifications sur cet appareil</h3>
+      <div class="push-box" id="push-box"><p class="muted small">Vérification…</p></div>
+      ${p.discord && s.discordDM ? html`<label class="check small mt"><input type="checkbox" id="dm-pref" ${p.discord_dm ? raw('checked') : ''}><span>Recevoir aussi mes notifications en message privé Discord</span></label>` : ''}
+      <h3>Connexion</h3>
       <form class="form" id="pf"><div class="grid-3">
         ${!p.has_password && p.discord ? html`<label class="field"><span>Identifiant</span><input name="username" maxlength="32"></label>` : html`<label class="field"><span>Mot de passe actuel</span><input type="password" name="current" autocomplete="current-password"></label>`}
         <label class="field"><span>Nouveau mot de passe</span><input type="password" name="password" minlength="8" autocomplete="new-password"></label>
       </div><div class="actions"><button class="btn ghost" type="submit">Changer le mot de passe</button></div></form>
     </section>
   </section>`);
+  pushControl(main.querySelector('#push-box'));
   const dm = main.querySelector('#dm-pref');
   if (dm) dm.onchange = async () => { try { await api('/me', { method: 'PATCH', body: { discord_dm: dm.checked } }); toast(dm.checked ? 'Messages privés activés' : 'Messages privés désactivés'); } catch (err) { fail(err); } };
   const ff = main.querySelector('#ff');
@@ -103,14 +108,14 @@ export async function me(main) {
       const d = Object.fromEntries(new FormData(ff));
       await api('/me', { method: 'PATCH', body: { char_name: d.char_name, clan_id: d.clan_id ? Number(d.clan_id) : null, family_id: d.family_id ? Number(d.family_id) : null, chakra: d.nature ? [d.nature] : [], path: d.path || null, gifts: d.gifts, bio: d.bio } });
     };
-    ff.addEventListener('submit', async (e) => { e.preventDefault(); try { await save(); await refreshMe(); toast('Fiche enregistrée'); } catch (err) { fail(err); } });
+    ff.addEventListener('submit', async (e) => { e.preventDefault(); try { await save(); await refreshMe(); toast('Livret enregistré'); } catch (err) { fail(err); } });
     main.querySelector('#submit-fiche').onclick = async () => {
       if (!ff.reportValidity()) return;
-      try { await save(); await api('/me/fiche/submit', { method: 'POST' }); await refreshMe(); toast('Fiche envoyée pour validation'); me(main); } catch (err) { fail(err); }
+      try { await save(); await api('/me/fiche/submit', { method: 'POST' }); await refreshMe(); toast('Livret envoyé pour validation'); me(main); } catch (err) { fail(err); }
     };
   }
   const bf = main.querySelector('#bf');
-  if (bf) onSubmit(bf, async (d) => { await api('/me', { method: 'PATCH', body: d }); await refreshMe(); toast('Fiche mise à jour'); });
+  if (bf) onSubmit(bf, async (d) => { await api('/me', { method: 'PATCH', body: d }); await refreshMe(); toast('Livret mis à jour'); });
   onSubmit(main.querySelector('#pf'), async (d, f) => { await api('/auth/password', { method: 'POST', body: d }); f.reset(); toast('Mot de passe modifié'); });
 }
 
@@ -121,9 +126,9 @@ export async function view(main, { id }) {
   const s = state.meta.settings;
   const staffTools = can('user.manage') || can('assignment.edit') || can('scouting.write') || can('badge.award') || can('user.notes');
   mount(main, html`<section class="page">
-    <a class="back" href="#/ninjas">← Annuaire</a>
+    <a class="back" href="#/ninjas">← Registre</a>
     ${staffTools ? html`<div class="toolbar">
-      ${can('user.manage') ? html`<button class="btn small ghost" id="edit">Modifier la fiche</button><button class="btn small ghost" id="roles">Rôles</button><button class="btn small ghost" id="xp">XP</button>` : ''}
+      ${can('user.manage') ? html`<button class="btn small ghost" id="edit">Modifier le livret</button><button class="btn small ghost" id="roles">Rôles</button><button class="btn small ghost" id="xp">Mérite</button>` : ''}
       ${can('user.manage') && !p.roles.length ? html`<button class="btn small primary" id="promote">Valider comme ninja</button>` : ''}
       ${can('assignment.edit') ? html`<button class="btn small ghost" id="place">Affecter</button>` : ''}
       ${can('scouting.write') ? html`<button class="btn small ghost" id="scout">Signaler (repérage)</button>` : ''}
@@ -144,25 +149,25 @@ export async function view(main, { id }) {
   if (nf) onSubmit(nf, async (d) => { await api(`/users/${id}/notes`, { method: 'POST', body: d }); reload(); });
   on(main, 'click', '[data-del-note]', async (e, b) => { if (await confirmBox('Supprimer cette remarque ?', { danger: true })) { await api(`/notes/${b.dataset.delNote}`, { method: 'DELETE' }).catch(fail); reload(); } });
   if ($('#edit')) $('#edit').onclick = () => {
-    const m = modal(`Fiche de ${p.char_name || p.display_name}`, html`<form class="form" id="ef"><div class="grid-2">
+    const m = modal(`Livret de ${p.char_name || p.display_name}`, html`<form class="form" id="ef"><div class="grid-2">
       <label class="field"><span>Nom du personnage</span><input name="char_name" maxlength="60" value="${p.char_name || ''}"></label>
-      <label class="field"><span>Pseudo</span><input name="display_name" maxlength="60" value="${p.display_name}"></label>
+      <label class="field"><span>Nom d'usage</span><input name="display_name" maxlength="60" value="${p.display_name}"></label>
       <label class="field"><span>Grade</span><select name="grade">${options(s.grades, p.grade, { empty: '—' })}</select></label>
       <label class="field"><span>Clan</span><select name="clan_id" data-num>${options(state.meta.clans, p.clan && p.clan.id, { empty: '—', value: (c) => c.id, label: (c) => c.name })}</select></label>
       <label class="field"><span>Famille</span><select name="family_id" data-num>${options(state.meta.families || [], p.family && p.family.id, { empty: '—', value: (f) => f.id, label: (f) => f.name })}</select></label>
       <label class="field"><span>Voie</span><select name="path">${options(s.paths, p.path, { empty: '—' })}</select></label>
-      <label class="field"><span>Kekkei Genkai / dons</span><input name="gifts" maxlength="500" value="${p.gifts || ''}"></label></div>
+      <label class="field"><span>Dons héréditaires</span><input name="gifts" maxlength="500" value="${p.gifts || ''}"></label></div>
       <fieldset class="field"><legend>Natures de chakra (2 à partir de ${s.secondNatureMinGrade})</legend>${checks('chakra', s.chakraNatures, p.chakra)}</fieldset>
       <label class="check small"><input type="checkbox" name="force_natures"><span>Dérogation à la règle des natures</span></label>
       <fieldset class="field"><legend>Spécialités</legend>${checks('specialties', s.specialties, p.specialties)}</fieldset>
       <label class="field"><span>Description</span><textarea name="bio" rows="3">${p.bio || ''}</textarea></label>
       <div class="actions"><button class="btn ghost" type="button" data-close>Annuler</button><button class="btn primary" type="submit">Enregistrer</button></div></form>`, { wide: true });
-    onSubmit(m.el.querySelector('#ef'), async (d) => { await api(`/users/${id}`, { method: 'PATCH', body: d }); m.close(); toast('Fiche mise à jour'); reload(); });
+    onSubmit(m.el.querySelector('#ef'), async (d) => { await api(`/users/${id}`, { method: 'PATCH', body: d }); m.close(); toast('Livret mis à jour'); reload(); });
   };
   if ($('#roles')) $('#roles').onclick = () => {
     const isAdmin = state.me.roles.includes('admin');
     const roles = state.meta.roles.filter((r) => isAdmin || !['admin', 'commandement'].includes(r.key));
-    const m = modal('Rôles et accès', html`<form class="form" id="rf"><p class="muted small">Sans aucun rôle, le compte est « visiteur ». Ajouter « Ninja » valide la fiche et lance l'affectation automatique.</p>
+    const m = modal('Rôles et accès', html`<form class="form" id="rf"><p class="muted small">Sans aucun rôle, le compte est « aspirant ». Ajouter « Ninja » valide le livret et lance l'affectation automatique.</p>
       ${checks('roles', roles, p.roles, { value: (r) => r.key, label: (r) => r.label })}
       ${!isAdmin ? html`<p class="muted small">Seul un administrateur gère les rôles Administrateur et Commandement.</p>` : ''}
       <div class="actions"><button class="btn primary" type="submit">Enregistrer</button></div></form>`);
@@ -172,7 +177,7 @@ export async function view(main, { id }) {
     });
   };
   if ($('#xp')) $('#xp').onclick = () => {
-    const m = modal('Ajuster l\'XP', html`<form class="form" id="xf"><label class="field"><span>Montant (négatif pour retirer)</span><input type="number" name="amount" data-num required></label>
+    const m = modal('Ajuster le mérite', html`<form class="form" id="xf"><label class="field"><span>Montant (négatif pour retirer)</span><input type="number" name="amount" data-num required></label>
       <label class="field"><span>Motif</span><input name="reason" maxlength="200"></label><div class="actions"><button class="btn primary" type="submit">Appliquer</button></div></form>`);
     onSubmit(m.el.querySelector('#xf'), async (d) => { await api(`/users/${id}/xp`, { method: 'POST', body: d }); m.close(); reload(); });
   };
@@ -203,14 +208,14 @@ export async function directory(main, { query }) {
   const s = state.meta.settings;
   const bats = await api('/battalions');
   mount(main, html`<section class="page">
-    <header class="page-head"><div><h1>Annuaire des ninjas</h1><p class="muted">Recherche par nom, bataillon ou nature.</p></div></header>
+    <header class="page-head"><div><h1>Registre des ninjas</h1><p class="muted">Recherche par nom, bataillon ou nature.</p></div></header>
     <div class="filters">
       <input type="search" id="q" placeholder="Nom…" value="${query.q || ''}">
       <select id="bat"><option value="">Tous les bataillons</option>${options(bats, query.bataillon, { value: (b) => b.id, label: (b) => b.name })}</select>
       <select id="nat"><option value="">Toutes les natures</option>${options(s.chakraNatures, query.nature)}</select>
       <select id="clan"><option value="">Tous les clans</option>${options(state.meta.clans, '', { value: (c) => c.id, label: (c) => c.name })}</select>
       ${(state.meta.families || []).length ? html`<select id="fam"><option value="">Toutes les familles</option>${options(state.meta.families, '', { value: (f) => f.id, label: (f) => f.name })}</select>` : ''}
-      ${can('user.manage') ? html`<select id="role"><option value="">Tous les ninjas</option><option value="visiteur">Visiteurs</option>${options(state.meta.roles, '', { value: (r) => r.key, label: (r) => r.label })}</select>
+      ${can('user.manage') ? html`<select id="role"><option value="">Tous les ninjas</option><option value="visiteur">Aspirants</option>${options(state.meta.roles, '', { value: (r) => r.key, label: (r) => r.label })}</select>
         <label class="check"><input type="checkbox" id="unassigned"><span>Sans bataillon de base</span></label>` : ''}
     </div>
     <div id="res">${raw('<div class="loading"><span class="spinner"></span></div>')}</div></section>`);
@@ -222,8 +227,8 @@ export async function directory(main, { query }) {
     if (v('#role')) p.set('role', v('#role')); if (v('#unassigned')) p.set('unassigned', '1');
     const users = await api('/users?' + p);
     mount(main.querySelector('#res'), users.length ? html`<p class="muted small">${users.length} résultat(s)</p><div class="ninja-grid">${users.map((u) => html`<a class="ninja-card" href="#/ninjas/${u.id}">
-      ${avatar(u, 48)}<div><b>${u.char_name || u.display_name}</b><small>${u.grade || (u.roles.length ? '' : 'Visiteur')}${u.clan ? ' · ' + u.clan : ''}${u.family ? ' · ' + u.family : ''}</small>
-      <div class="row wrap">${natures(u.chakra)}</div><small class="muted clamp">${u.battalions || 'Sans bataillon'}</small></div><span class="xp">${u.xp} XP</span></a>`)}</div>` : empty('Aucun ninja trouvé.'));
+      ${avatar(u, 48)}<div><b>${u.char_name || u.display_name}</b><small>${u.grade || (u.roles.length ? '' : 'Aspirant')}${u.clan ? ' · ' + u.clan : ''}${u.family ? ' · ' + u.family : ''}</small>
+      <div class="row wrap">${natures(u.chakra)}</div><small class="muted clamp">${u.battalions || 'Sans bataillon'}</small></div><span class="xp" title="Points de mérite">${u.xp} pts</span></a>`)}</div>` : empty('Aucun ninja trouvé.'));
   };
   main.querySelectorAll('.filters input, .filters select').forEach((el) => el.addEventListener('input', () => { clearTimeout(t); t = setTimeout(load, 250); }));
   load();

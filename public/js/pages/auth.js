@@ -31,7 +31,7 @@ export async function register(main, { query }) {
     <div class="card auth-card">
       <div class="seal big">新</div>
       <h1>Créer un compte</h1>
-      <p class="muted">Le compte visiteur donne accès aux cours ouverts. Ta fiche personnelle sera ensuite validée pour rejoindre l'armée.</p>
+      <p class="muted">Le compte d'aspirant donne accès aux cours ouverts. Ton livret de ninja sera ensuite validé pour rejoindre l'armée.</p>
       ${p.discord ? html`<a class="btn discord block" href="/api/auth/discord">Continuer avec Discord</a><p class="or"><span>ou</span></p>` : ''}
       ${p.register ? html`<form id="f" class="form">
         <label class="field"><span>Nom de ton personnage</span><input name="char_name" maxlength="60" placeholder="Ex : Choro Akimichi"></label>
@@ -44,7 +44,7 @@ export async function register(main, { query }) {
   const f = main.querySelector('#f');
   if (f) onSubmit(f, async (d) => {
     await api('/auth/register', { method: 'POST', body: d });
-    await refreshMe(); toast('Compte créé. Complète maintenant ta fiche.');
+    await refreshMe(); toast('Compte créé. Remplis maintenant ton livret.');
     location.hash = query && query.next ? next(query) : '#/fiche'; route();
   });
 }

@@ -15,7 +15,7 @@ const DEFS = {
     refs: [['users', 'grade'], ['battalions', 'req_grade'], ['courses', 'min_grade'], ['courses', 'unlock_grade']],
   },
   chakraNatures: {
-    label: 'Natures de chakra', help: 'Proposées sur les fiches et comme condition d\'entrée des bataillons.',
+    label: 'Natures de chakra', help: 'Proposées sur les livrets et comme condition d\'entrée des bataillons.',
     refs: [['users', 'chakra', 'json'], ['battalions', 'req_chakra'], ['courses', 'chakra']],
   },
   paths: { label: 'Voies de combat', help: 'Ninjutsu, Taijutsu, Kenjutsu…', refs: [['users', 'path']] },

@@ -90,6 +90,7 @@ app.use('/api', require('./src/routes/squads'));
 app.use('/api', require('./src/routes/comms'));
 app.use('/api', require('./src/routes/poles'));
 app.use('/api', require('./src/routes/messages'));
+app.use('/api', require('./src/routes/lockers'));
 app.use('/api/admin', require('./src/routes/admin'));
 app.get('/calendar/:token.ics', require('./src/routes/events').ics);
 app.get('/healthz', (req, res) => res.json({ ok: true }));

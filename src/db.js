@@ -248,6 +248,28 @@ addColumn('users', 'last_seen_at', 'TEXT');   // activité en temps réel (pôle
 addColumn('users', 'family_id', 'INTEGER REFERENCES families(id) ON DELETE SET NULL');
 addColumn('users', 'discord_dm_off', 'INTEGER NOT NULL DEFAULT 0');  // refus des messages privés du bot
 
+// v1.5 : casiers (préparations de cours et de formations, notes, listes) et notifications push
+db.exec(`
+CREATE TABLE IF NOT EXISTS locker_items (
+  id INTEGER PRIMARY KEY, owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  space TEXT NOT NULL DEFAULT 'kunren',            -- kunren (instruction) | diplomatie
+  kind TEXT NOT NULL DEFAULT 'preparation',       -- preparation | note | taches
+  title TEXT NOT NULL, data TEXT NOT NULL DEFAULT '{}',
+  status TEXT NOT NULL DEFAULT 'brouillon',       -- brouillon | prete | proposee | a_revoir | validee
+  pole_id INTEGER REFERENCES poles(id) ON DELETE SET NULL,     -- pôle à qui la préparation est proposée
+  review_note TEXT, reviewer_id INTEGER REFERENCES users(id) ON DELETE SET NULL, reviewed_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_locker_owner ON locker_items(owner_id, space);
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  endpoint TEXT NOT NULL UNIQUE, p256dh TEXT NOT NULL, auth TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+`);
+addColumn('events', 'plan', 'TEXT');                 // déroulé préparé (JSON) : objectifs, étapes minutées, matériel
+addColumn('announcements', 'flash_until', 'TEXT');   // annonce flash : bandeau en haut du site jusqu'à cette date
+
 // ── Helpers ────────────────────────────────────────────────────────────────
 const stmtCache = new Map();
 function prep(sql) {
@@ -265,6 +287,8 @@ function tx(fn) {
 }
 
 // ── Réglages ───────────────────────────────────────────────────────────────
+const OLD_WELCOME_TEXT = 'Bienvenue sur la plateforme des bataillons. Suis des cours, rejoins un bataillon et sers le village.';
+const WELCOME_TEXT = "Bienvenue au quartier des bataillons. Suis l'enseignement des instructeurs, rejoins un bataillon et sers le village.";
 const DEFAULT_SETTINGS = {
   siteName: cfg.siteName,
   siteKanji: cfg.siteKanji,
@@ -291,7 +315,7 @@ const DEFAULT_SETTINGS = {
   maintenanceMessage: 'Le site est en maintenance, revenez bientôt.',
   discordWebhook: '',
   reminderMinutes: 60,
-  welcomeText: 'Bienvenue sur la plateforme des bataillons. Suis des cours, rejoins un bataillon et sers le village.',
+  welcomeText: WELCOME_TEXT,
 };
 function getSetting(key) {
   const r = get('SELECT value FROM settings WHERE key = ?', key);
@@ -301,9 +325,10 @@ function getSetting(key) {
 function setSetting(key, value) {
   run('INSERT INTO settings(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', key, JSON.stringify(value));
 }
+/** Tous les réglages modifiables. Les clés qui commencent par « _ » (clés de chiffrement…) restent internes. */
 function allSettings() {
   const out = { ...DEFAULT_SETTINGS };
-  for (const r of all('SELECT key, value FROM settings')) { try { out[r.key] = JSON.parse(r.value); } catch { out[r.key] = r.value; } }
+  for (const r of all("SELECT key, value FROM settings WHERE key NOT LIKE '\\_%' ESCAPE '\\'")) { try { out[r.key] = JSON.parse(r.value); } catch { out[r.key] = r.value; } }
   return out;
 }
 
@@ -331,6 +356,14 @@ function seed() {
     for (const f of cfg.defaultFamilies || []) if (!get('SELECT 1 AS x FROM families WHERE name = ?', f.name)) run('INSERT INTO families(name, kind, description) VALUES (?,?,?)', f.name, f.kind, f.description);
   }
   if (lore < 2) setSetting('loreVersion', 2);
+  if (lore < 3) {
+    // Immersion : moins de références directes à l'œuvre d'origine, vocabulaire du village
+    run("UPDATE badges SET name = 'Flamme du village' WHERE name = 'Feu de la volonté'");
+    run("UPDATE badges SET name = 'Distinction d''honneur' WHERE name = 'Distinction du Hokage'");
+    run("UPDATE badges SET description = replace(description, ' XP', ' points de mérite') WHERE rule_type = 'xp' AND description LIKE '% XP'");
+    if (getSetting('welcomeText') === OLD_WELCOME_TEXT) setSetting('welcomeText', WELCOME_TEXT);
+    setSetting('loreVersion', 3);
+  }
   if (!get('SELECT 1 AS x FROM poles LIMIT 1')) {
     cfg.defaultPoles.forEach((p, i) => {
       const r = run('INSERT INTO poles(key, space, name, icon, color, description, position) VALUES (?,?,?,?,?,?,?)', p.key, p.space, p.name, p.icon, p.color, p.description, i);
@@ -351,10 +384,10 @@ function seed() {
       ['Premier pas', 'Première présence à un cours', '🌱', 'presences', 1],
       ['Assidu', '10 présences', '📜', 'presences', 10],
       ['Vétéran de l\'entraînement', '50 présences', '🏯', 'presences', 50],
-      ['Ninja confirmé', '500 XP', '🔥', 'xp', 500],
-      ['Feu de la volonté', '2 000 XP', '🍃', 'xp', 2000],
+      ['Ninja confirmé', '500 points de mérite', '🔥', 'xp', 500],
+      ['Flamme du village', '2 000 points de mérite', '🍃', 'xp', 2000],
       ['Baptême du feu', 'Première opération', '⚔', 'operations', 1],
-      ['Distinction du Hokage', 'Remise manuelle par le commandement', '🏅', null, null],
+      ['Distinction d\'honneur', 'Remise manuelle par le commandement', '🏅', null, null],
     ];
     for (const b of badges) run('INSERT INTO badges(name, description, icon, rule_type, rule_value) VALUES (?,?,?,?,?)', ...b);
   }

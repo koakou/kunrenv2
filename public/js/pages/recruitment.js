@@ -34,7 +34,7 @@ export async function dossier(main, { id }) {
       <section class="card"><h2>Dossier</h2>${a.motivation ? html`<p>${nl2br(a.motivation)}</p>` : html`<p class="muted">Pas de message.</p>`}
         ${staff && a.scouting ? html`<h3>Repérage</h3><p>${a.scouting.comment}</p><small class="muted">par ${a.scouting.author} · points forts : ${a.scouting.strengths || '—'}</small>` : ''}
         ${staff && a.completions ? html`<h3>Cours validés</h3><p class="small">${a.completions.join(' · ') || 'Aucun'}</p>` : ''}
-        ${staff ? html`<p class="mt"><a href="#/ninjas/${a.user_id}">Voir la fiche complète →</a></p>` : ''}
+        ${staff ? html`<p class="mt"><a href="#/ninjas/${a.user_id}">Voir le livret complet →</a></p>` : ''}
         ${owner && ['en_attente', 'test'].includes(a.status) ? html`<button class="btn ghost small mt" id="withdraw">Retirer ma candidature</button>` : ''}
       </section>
       <section class="card"><h2>Test écrit</h2>
@@ -129,7 +129,7 @@ export async function manage(main, { query }) {
   ];
   mount(main, html`<section class="page">
     <header class="page-head"><div><h1>Recrutement</h1><p class="muted">Candidatures, convocations, correction des tests (correcteur désigné : ${state.meta.settings.testCorrector}).</p></div>
-      <div class="row">${can('test.manage') || leads().length ? html`<a class="btn ghost" href="#/tests">Tests écrits</a>` : ''}${can('scouting.review') ? html`<a class="btn ghost" href="#/reperage">Parchemin</a>` : ''}</div></header>
+      <div class="row">${can('test.manage') || leads().length ? html`<a class="btn ghost" href="#/tests">Examens écrits</a>` : ''}${can('scouting.review') ? html`<a class="btn ghost" href="#/reperage">Parchemin</a>` : ''}</div></header>
     ${tabs([{ key: 'ouverts', label: 'En cours', href: '#/recrutement' }, { key: 'clos', label: 'Clos', href: '#/recrutement?vue=clos' }], closed ? 'clos' : 'ouverts')}
     ${groups.map(([title, list]) => html`<section class="card mt"><h2>${title} <span class="count">${list.length}</span></h2>
       ${list.length ? html`<div class="table-wrap"><table class="table"><thead><tr><th>Ninja</th><th>Bataillon</th><th>Origine</th><th>Test</th><th>Statut</th><th>Mis à jour</th></tr></thead>
@@ -186,7 +186,7 @@ export async function tests(main) {
   const [list, bats] = await Promise.all([api('/tests'), api('/battalions')]);
   const allowed = bats.filter((b) => b.kind === 'special' && (can('test.manage') || leads().includes(b.id)));
   mount(main, html`<section class="page">
-    <header class="page-head"><div><h1>Tests écrits</h1><p class="muted">Un questionnaire par bataillon spécialisé : QCM corrigés automatiquement, questions ouvertes corrigées à la main.</p></div>
+    <header class="page-head"><div><h1>Examens écrits</h1><p class="muted">Un questionnaire par bataillon spécialisé : QCM corrigés automatiquement, questions ouvertes corrigées à la main.</p></div>
       ${allowed.length ? html`<button class="btn primary" id="new">Nouveau test</button>` : ''}</header>
     ${list.length ? html`<div class="stack">${list.map((t) => html`<article class="card row between"><span><b>${t.title}</b><br><small class="muted">${t.battalion} · ${t.questions.length} question(s) · ${t.duration_min ? t.duration_min + ' min' : 'sans limite'} · ${t.deadline_days} j pour rendre · seuil ${t.pass_score} %</small></span>
       <span class="row">${t.active ? pill('Actif', 'ok') : pill('Archivé')}<button class="btn small ghost" data-edit="${t.id}">Modifier</button></span></article>`)}</div>` : empty('Aucun test pour l\'instant.')}

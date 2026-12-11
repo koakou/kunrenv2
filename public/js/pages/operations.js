@@ -103,7 +103,7 @@ export async function detail(main, { id }) {
   if (!manage) return;
   main.querySelector('#edit').onclick = () => opForm(o, reload);
   on(main, 'click', '[data-status]', async (e, b) => {
-    const labels = { en_cours: 'Lancer l\'opération ?', terminee: 'Terminer l\'opération ? Les présents gagnent de l\'XP.', annulee: 'Annuler l\'opération ?' };
+    const labels = { en_cours: 'Lancer l\'opération ?', terminee: 'Terminer l\'opération ? Les présents gagnent du mérite.', annulee: 'Annuler l\'opération ?' };
     if (await confirmBox(labels[b.dataset.status], { danger: b.dataset.status === 'annulee' })) { await api(`/operations/${id}`, { method: 'PATCH', body: { status: b.dataset.status } }).catch(fail); reload(); }
   });
   on(main, 'click', '[data-target]', async (e, b) => { await api(`/operations/${id}`, { method: 'PATCH', body: { target_status: b.dataset.target } }).catch(fail); reload(); });

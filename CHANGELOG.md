@@ -1,5 +1,18 @@
 # Journal des versions
 
+## 1.5.0 – décembre 2026
+- **Casiers** : chacun a un espace de travail privé pour préparer sans rien publier.
+  - Instruction (`#/casier`) : fiches de préparation de cours (public visé, objectifs, déroulé minuté par étapes, points clés, exercices, questions, matériel, notes personnelles), notes libres et listes de tâches. Modèles de départ (cours théorique, entraînement, mise en situation, évaluation), enregistrement automatique, barre d'avancement, partage avec l'instruction et bibliothèque des fiches partagées à copier.
+  - Diplomatie (`#/diplomatie/casier`) : mêmes fiches (modèles formation, négociation simulée…). Une fiche se **propose à un pôle** ; ses cadres sont prévenus, relisent, puis la valident ou la renvoient avec un mot. Une fiche validée peut devenir un document du pôle. Les notes personnelles ne sortent jamais du casier.
+- **Séances préparées** : une séance se programme depuis une préparation (le déroulé la suit), ou en reçoit une après coup. **Mode séance** plein écran : étapes enchaînées avec un minuteur, pause, retour, aide-mémoire, écran maintenu allumé. Les inscrits voient les objectifs et le matériel à prévoir.
+- **Prévenir les inscrits** en un clic depuis la séance (messages rapides : début imminent, retard, changement de lieu…).
+- **Notifications push** sur téléphone et ordinateur, même site fermé : à activer depuis le livret (rubrique Compte) ou l'invitation de l'accueil. Sur iPhone, il faut d'abord ajouter le site à l'écran d'accueil. Les clés sont créées automatiquement par le serveur.
+- **Annonces flash** : une annonce peut s'afficher en bandeau en haut du site pendant 6 h à 7 jours.
+- **Accueil plus vivant** : « En ce moment au village » avec les séances en cours, les comptes à rebours des prochaines et le fil des nouvelles (distinctions, nouveaux ninjas, affectations, séances terminées, annonces).
+- **Immersion** : vocabulaire du village à la place des termes de jeu ou trop proches de l'œuvre d'origine. Fiche → livret, XP → mérite, classement → tableau d'honneur, visiteur → aspirant, annuaire → registre, tests écrits → examens écrits, palier → échelon, Kekkei Genkai → don héréditaire, studio instructeur → bureau de l'instruction. Distinctions renommées (« Flamme du village », « Distinction d'honneur »), texte d'accueil revu. Commandes du bot : `/livret` et `/honneur` remplacent `/fiche` et `/classement`.
+- Icônes de l'application (écran d'accueil du téléphone), manifeste complété.
+- Correctif : les actions d'une page ne se déclenchaient plus en double après plusieurs visites.
+
 ## 1.4.0 – décembre 2026
 - **Bot Discord (facultatif)** : les rôles du serveur sont appliqués dès qu'ils changent, sans attendre la connexion du joueur. Commandes `/fiche`, `/sync`, `/cours`, `/classement`, `/bataillons`, `/site`. Notifications du site en message privé, que chacun peut refuser depuis sa fiche.
 - Administration › Rôles Discord : état du bot, lien d'invitation, choix des rôles par leur nom, resynchronisation de tout le serveur, message test, retrait optionnel du clan, de la famille ou de la place dans un pôle quand le rôle disparaît.

@@ -1,7 +1,7 @@
 // Bot Discord de Kunren (facultatif) : démarre si DISCORD_BOT_TOKEN et DISCORD_GUILD_ID sont renseignés.
-//  - détection des rôles en direct (un rôle donné ou retiré sur Discord met la fiche à jour aussitôt) ;
+//  - détection des rôles en direct (un rôle donné ou retiré sur Discord met le livret à jour aussitôt) ;
 //  - liste des rôles du serveur pour l'administration (on choisit un rôle par son nom) ;
-//  - commandes /fiche, /sync, /cours, /classement, /bataillons, /site ;
+//  - commandes /livret, /sync, /cours, /honneur, /bataillons, /site ;
 //  - notifications du site en message privé (option).
 // Une erreur du bot est notée dans son état (Administration › Rôles Discord) et n'arrête jamais le site.
 const { all, get, getSetting } = require('../db');
@@ -116,7 +116,7 @@ async function onReady() {
   log(`connecté à « ${guild.name} » (${state.members} membres, ${state.commands} commandes)`);
 }
 
-/** Un membre reçoit ou perd un rôle, ou rejoint le serveur : sa fiche suit. */
+/** Un membre reçoit ou perd un rôle, ou rejoint le serveur : son livret suit. */
 function onMember(oldM, newM) {
   try {
     if (!newM || !newM.guild || newM.guild.id !== GUILD()) return;

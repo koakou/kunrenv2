@@ -9,7 +9,7 @@ import { battalionForm, announceForm, deleteBattalion } from './battalions.js';
 
 const TABS = [
   { key: 'tableau', label: 'Tableau de bord', perm: 'stats.view' },
-  { key: 'fiches', label: 'Fiches à valider', perm: 'user.manage' },
+  { key: 'fiches', label: 'Livrets à valider', perm: 'user.manage' },
   { key: 'affectations', label: 'Affectations', perm: 'assignment.edit' },
   { key: 'bataillons', label: 'Bataillons', perm: 'battalion.admin' },
   { key: 'categories', label: 'Catégories', perm: 'admin.site' },
@@ -47,7 +47,7 @@ async function dashboard(box) {
   mount(box, html`
     <div class="stats-row">
       <div class="stat"><b>${s.ninjas}</b><small>ninjas</small></div>
-      <div class="stat"><b>${s.visitors}</b><small>visiteurs</small></div>
+      <div class="stat"><b>${s.visitors}</b><small>aspirants</small></div>
       <div class="stat ${s.unassigned ? 'warn' : ''}"><b>${s.unassigned}</b><small>sans bataillon de base</small></div>
       <div class="stat"><b>${s.upcoming}</b><small>séances à venir</small></div>
       <div class="stat"><b>${s.presence_rate ?? '—'}${s.presence_rate != null ? ' %' : ''}</b><small>présence (30 j)</small></div>
@@ -70,19 +70,19 @@ async function fiches(box) {
   box = fresh(box);
   const list = await api('/fiches');
   const s = state.meta.settings;
-  mount(box, html`<p class="muted">Les visiteurs créent leur fiche (nom, clan, nature, voie). La validation donne l'accès ninja et déclenche l'affectation automatique au bataillon de base le moins rempli.</p>
+  mount(box, html`<p class="muted">Les aspirants remplissent leur livret (nom, clan, nature, voie). La validation donne l'accès ninja et déclenche l'affectation automatique au bataillon de base le moins rempli.</p>
     ${list.length ? html`<div class="stack">${list.map((u) => html`<article class="card fiche-row" data-id="${u.id}"><div class="row between wrap">
       <span class="row">${avatar(u, 44)}<span><a href="#/ninjas/${u.id}"><b>${u.char_name || u.display_name}</b></a><br><small class="muted">${u.clan ? 'Clan ' + u.clan + ' · ' : ''}${u.path || ''}${u.gifts ? ' · ' + u.gifts : ''} · ${u.discord ? 'Discord' : 'compte local'} · ${ago(u.created_at)}</small></span></span>
       <span class="row">${natures(u.chakra)}</span></div>${u.bio ? html`<p class="small">${u.bio}</p>` : ''}
       <div class="row wrap"><select data-grade>${options(s.grades, s.grades[1])}</select><button class="btn primary small" data-ok="${u.id}">Valider</button><button class="btn danger small" data-ko="${u.id}">Refuser</button></div></article>`)}</div>`
-    : empty('Aucune fiche en attente.', '✔')}`);
+    : empty('Aucun livret en attente.', '✔')}`);
   on(box, 'click', '[data-ok]', async (e, b) => {
     const grade = b.closest('.fiche-row').querySelector('[data-grade]').value;
     const r = await api(`/users/${b.dataset.ok}/fiche`, { method: 'POST', body: { decision: 'valide', grade } }).catch(fail);
-    if (r) { toast(r.battalion ? `Validée · affectation : ${r.battalion}` : 'Fiche validée'); fiches(box); }
+    if (r) { toast(r.battalion ? `Validée · affectation : ${r.battalion}` : 'Livret validé'); fiches(box); }
   });
   on(box, 'click', '[data-ko]', async (e, b) => {
-    const reason = await confirmBox('Refuser cette fiche ?', { danger: true, ok: 'Refuser', input: 'Motif (envoyé au joueur)' });
+    const reason = await confirmBox('Refuser ce livret ?', { danger: true, ok: 'Refuser', input: 'Motif (envoyé au joueur)' });
     if (!reason) return reason === '' && toast('Le motif est obligatoire', 'bad');
     await api(`/users/${b.dataset.ko}/fiche`, { method: 'POST', body: { decision: 'refuse', reason } }).catch(fail); fiches(box);
   });
@@ -169,7 +169,7 @@ async function categories(box, data) {
     }
     const others = l.items.filter((x) => val(l, x) !== value);
     const m = modal(`Supprimer « ${lab(l, it)} »`, html`<form class="form" id="rf">
-      <p><b>${used}</b> fiche(s), cours ou opération(s) utilisent encore cet élément. Choisis par quoi le remplacer partout.</p>
+      <p><b>${used}</b> livret(s), cours ou opération(s) utilisent encore cet élément. Choisis par quoi le remplacer partout.</p>
       <label class="field"><span>Remplacer par</span><select name="replace" ${l.keyed ? raw('required') : ''}>${l.keyed ? '' : html`<option value="">(rien, laisser vide)</option>`}${options(others.map((x) => val(l, x)), '', { label: (v) => lab(l, others.find((x) => val(l, x) === v)) })}</select></label>
       <div class="actions"><button class="btn ghost" type="button" data-close>Annuler</button><button class="btn danger" type="submit">Remplacer et supprimer</button></div></form>`);
     onSubmit(m.el.querySelector('#rf'), async (d) => { const r = await api(`/admin/lists/${l.key}/delete`, { method: 'POST', body: { value, replace: d.replace || null } }); m.close(); done(r, 'Supprimé et remplacé'); });
@@ -183,7 +183,7 @@ async function reglages(box) {
       <label class="field"><span>Nom du site</span><input name="siteName" value="${s.siteName}"></label>
       <label class="field"><span>Village</span><input name="village" value="${s.village}"></label>
       <label class="field"><span>Kanji du nom (le 1er sert de logo)</span><input name="siteKanji" maxlength="8" value="${s.siteKanji || ''}"></label>
-      <label class="field"><span>Dirigeant actuel (vide = masqué)</span><input name="kage" maxlength="80" value="${s.kage || ''}" placeholder="Ex. : 10e Hokage …"></label></div>
+      <label class="field"><span>Dirigeant actuel (vide = masqué)</span><input name="kage" maxlength="80" value="${s.kage || ''}" placeholder="Nom ou titre du chef du village"></label></div>
       <label class="field"><span>Texte d'accueil</span><textarea name="welcomeText" rows="2">${s.welcomeText}</textarea></label></section>
     <section class="card mt"><h2>Univers RP</h2><p class="muted small">Les grades, natures, voies, spécialités, notes, catégories de cours et types d'opération se gèrent dans l'onglet <a href="#/admin/categories">Catégories</a>.</p>
       <label class="field"><span>Deuxième nature de chakra à partir du grade</span><select name="secondNatureMinGrade">${options(s.grades, s.secondNatureMinGrade)}</select></label></section>
@@ -193,8 +193,8 @@ async function reglages(box) {
       <label class="field"><span>Correcteur des tests écrits</span><select name="testCorrector">${options(['commandement', 'chef', 'instructeur'], s.testCorrector, { label: (k) => ({ commandement: 'Le commandement', chef: 'Le chef du bataillon visé', instructeur: 'Les instructeurs' })[k] })}</select></label></div>
       <label class="check"><input type="checkbox" name="chefsDecide" ${s.chefsDecide ? raw('checked') : ''}><span>Les chefs valident les candidatures de leur bataillon</span></label>
       <label class="check"><input type="checkbox" name="autoSendTest" ${s.autoSendTest ? raw('checked') : ''}><span>Envoyer le test écrit automatiquement dès la candidature</span></label></section>
-    <section class="card mt"><h2>XP</h2><div class="grid-3">
-      <label class="field"><span>XP par présence</span><input type="number" name="xpPerPresence" data-num min="0" value="${s.xpPerPresence}"></label>
+    <section class="card mt"><h2>Mérite</h2><div class="grid-3">
+      <label class="field"><span>Mérite par présence</span><input type="number" name="xpPerPresence" data-num min="0" value="${s.xpPerPresence}"></label>
       <label class="field"><span>Bonus par note (ex : S=15, SS=25)</span><input id="bonus" value="${Object.entries(s.xpBonusByNote || {}).map(([k, v]) => `${k}=${v}`).join(', ')}"></label>
       <label class="field"><span>Rappel avant une séance (min)</span><input type="number" name="reminderMinutes" data-num min="5" value="${s.reminderMinutes}"></label></div></section>
     <section class="card mt"><h2>Discord et accès</h2>
@@ -229,12 +229,12 @@ async function clans(box) {
   const list = state.meta.clans;
   const fams = state.meta.families || [];
   mount(box, html`<section class="card"><h2>Clans</h2>
-    <form class="form row wrap" id="cf"><input name="name" placeholder="Nom du clan" required maxlength="60"><input name="gifts" placeholder="Dons héréditaires / Kekkei Genkai" class="grow"><button class="btn primary" type="submit">Ajouter</button></form>
+    <form class="form row wrap" id="cf"><input name="name" placeholder="Nom du clan" required maxlength="60"><input name="gifts" placeholder="Dons héréditaires" class="grow"><button class="btn primary" type="submit">Ajouter</button></form>
     <div class="table-wrap mt"><table class="table"><thead><tr><th>Clan</th><th>Dons héréditaires</th><th></th></tr></thead>
     <tbody>${list.map((c) => html`<tr data-id="${c.id}"><td><input data-f="name" value="${c.name}"></td><td><input data-f="gifts" value="${c.gifts || ''}" class="grow"></td>
       <td class="row nowrap"><button class="btn small ghost" data-save="${c.id}">Enregistrer</button><button class="icon-btn" data-del="${c.id}" aria-label="Supprimer">✕</button></td></tr>`)}</tbody></table></div></section>
   <section class="card mt-l"><h2>Familles</h2>
-    <p class="muted small">La famille s'ajoute sur la fiche, à côté du clan. Le type est libre : famille majeure, famille, clan mineur…</p>
+    <p class="muted small">La famille s'ajoute sur le livret, à côté du clan. Le type est libre : famille majeure, famille, clan mineur…</p>
     <form class="form row wrap" id="ff"><input name="name" placeholder="Nom de la famille" required maxlength="60"><input name="kind" placeholder="Type" maxlength="40"><input name="description" placeholder="Description courte" class="grow" maxlength="1000"><button class="btn primary" type="submit">Ajouter</button></form>
     <div class="table-wrap mt"><table class="table"><thead><tr><th>Famille</th><th>Type</th><th>Description</th><th></th></tr></thead>
     <tbody>${fams.length ? fams.map((f) => html`<tr><td><input data-f="name" value="${f.name}"></td><td><input data-f="kind" value="${f.kind || ''}"></td><td><input data-f="description" value="${f.description || ''}" class="grow"></td>
@@ -290,7 +290,7 @@ async function discordRoles(box) {
     <p class="muted">Pour chaque rôle du serveur, choisis ce qu'il donne sur le site. Les rôles sont lus à chaque connexion avec Discord et, si le bot est connecté, dès qu'ils changent.</p>
     <div class="stack mt">
       <label class="check"><input type="checkbox" id="opt-removals" ${d.options.removals ? raw('checked') : ''}><span>Retirer le clan, la famille et la place de simple membre d'un pôle quand le rôle Discord disparaît <small class="muted">(le grade, les natures, les bataillons et les rôles du site ne sont jamais retirés)</small></span></label>
-      <label class="check"><input type="checkbox" id="opt-dm" ${d.options.dm ? raw('checked') : ''}><span>Envoyer aussi les notifications du site en message privé Discord <small class="muted">(bot requis ; chacun peut le refuser depuis sa fiche)</small></span></label>
+      <label class="check"><input type="checkbox" id="opt-dm" ${d.options.dm ? raw('checked') : ''}><span>Envoyer aussi les notifications du site en message privé Discord <small class="muted">(bot requis ; chacun peut le refuser depuis son livret)</small></span></label>
     </div>
     ${d.env ? html`<p class="muted small mt">${d.env} correspondance(s) viennent aussi de la variable ROLE_MAP du serveur.</p>` : ''}
     ${guildRoles.length ? '' : html`<details class="mt"><summary class="small">Trouver l'identifiant d'un rôle Discord</summary>
@@ -341,8 +341,8 @@ async function discordRoles(box) {
 async function distinctions(box) {
   box = fresh(box);
   const list = await api('/badges');
-  const RULE = { '': 'Remise manuelle', presences: 'Nombre de présences', xp: 'XP atteinte', operations: 'Opérations terminées' };
-  mount(box, html`<div class="row between"><p class="muted">Les distinctions automatiques se débloquent seules. Les autres se remettent depuis la fiche d'un ninja.</p>
+  const RULE = { '': 'Remise manuelle', presences: 'Nombre de présences', xp: 'Mérite atteint', operations: 'Opérations terminées' };
+  mount(box, html`<div class="row between"><p class="muted">Les distinctions automatiques se débloquent seules. Les autres se remettent depuis le livret d'un ninja.</p>
     <div class="row"><button class="btn ghost small" id="recheck">Recalculer pour tous</button><button class="btn primary small" id="new">Nouvelle distinction</button></div></div>
     <div class="table-wrap"><table class="table"><thead><tr><th></th><th>Nom</th><th>Règle</th><th>Détenteurs</th><th></th></tr></thead>
     <tbody>${list.map((b) => html`<tr><td class="big-ico">${b.icon}</td><td><b>${b.name}</b><br><small class="muted">${b.description || ''}</small></td><td class="small">${RULE[b.rule_type || '']}${b.rule_value ? ' ≥ ' + b.rule_value : ''}</td><td>${b.holders}</td>

@@ -1,6 +1,7 @@
 // Espace Diplomatie : sous-site séparé de Kunren, avec ses propres accès.
 // Pages : vue d'ensemble, pôles, relations avec les villages, trésorerie, pouvoirs.
 import { api, state, html, mount, avatar, toast, fail, modal, confirmBox, onSubmit, options, userPicker, on, pill, empty, ago, nl2br } from '../lib.js';
+import { lockerSummary } from './locker.js';
 
 const LIVE_MS = 15000;
 const RANK_LABEL = { responsable: 'Responsable', adjoint: 'Adjoint', membre: 'Membre' };
@@ -39,13 +40,13 @@ function reportForm(poles) {
 
 // ── Vue d'ensemble ───────────────────────────────────────────────────────
 export async function overview(main, { isCurrent }) {
-  const s = await loadSpace(true);
+  const [s, locker] = await Promise.all([loadSpace(true), api('/locker/diplomatie').catch(() => null)]);
   const online = s.members.filter((m) => m.online).length;
   const myPoles = s.poles.filter((p) => p.access.rank);
   const allies = s.relations.filter((r) => r.status === 'allie').length;
   mount(main, html`<section class="page" data-live>
     <header class="page-head"><div><p class="eyebrow">Espace réservé</p><h1>Diplomatie</h1>
-      <p class="muted">Relations avec les autres villages, pôles et trésorerie. Les accès de Kunren (instructeur, chef…) ne donnent pas accès à cet espace.</p></div>
+      <p class="muted">Relations avec les autres villages, pôles et trésorerie du corps diplomatique. Ce qui se dit ici reste entre ses membres.</p></div>
       ${s.salon_id ? html`<a class="btn" href="#/messages/${s.salon_id}">💬 Salon général</a>` : ''}</header>
     <div class="stats-row">
       <div class="stat"><b>${s.members.length}</b><small>membres</small></div>
@@ -65,6 +66,7 @@ export async function overview(main, { isCurrent }) {
           <ul class="feed" id="feed">${feedItems(s.activity)}</ul></section>
       </div>
       <div class="stack">
+        ${locker ? lockerSummary(locker, 'diplomatie') : ''}
         <section class="card"><div class="card-head"><h2>Villages</h2><a class="small" href="#/diplomatie/relations">Tout voir →</a></div>
           <ul class="rel-mini">${s.relations.map((r) => html`<li><b>${r.name}</b><span class="muted small grow">${r.leader || ''}</span>${pill(STATUS_LABEL[r.status] || r.status, STATUS_TONE[r.status])}</li>`)}</ul></section>
         <section class="card"><h2>Membres</h2><ul class="presence-list" id="members">${membersMini(s.members)}</ul></section>
