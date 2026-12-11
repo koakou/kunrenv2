@@ -36,3 +36,15 @@
     X-Frame-Options = "DENY"
     Referrer-Policy = "same-origin"
     Content-Security-Policy = "default-src 'self'; img-src 'self' data: https://cdn.discordapp.com; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'"
+
+# Manifeste de l'application (installation sur l'écran d'accueil)
+[[headers]]
+  for = "/manifest.webmanifest"
+  [headers.values]
+    Content-Type = "application/manifest+json"
+
+# Service worker des notifications push : toujours la dernière version
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
