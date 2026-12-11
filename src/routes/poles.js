@@ -362,4 +362,5 @@ router.delete('/relations/:id', needSpace, h((req, res) => {
 
 router.access = access;
 router.spaceAccess = spaceAccess;
+router.logActivity = logActivity;
 module.exports = router;

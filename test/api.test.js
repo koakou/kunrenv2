@@ -350,3 +350,30 @@ test('messagerie : privée et salons de l\'espace', async () => {
   assert.equal((await ctx.dip.post(`/messages/${salon}`, { body: 'Bienvenue à tous.' })).status, 201);
   assert.equal((await ctx.inst.get(`/messages/${salon}`)).status, 404);
 });
+
+test('familles du lore Zenkai et correspondances de rôles Discord', async () => {
+  const meta = (await admin.get('/meta')).data;
+  const names = meta.families.map((f) => f.name);
+  for (const n of ['Amano', 'Shinokawa', 'Fukurō', 'Amatsugi']) assert.ok(names.includes(n), n);
+  assert.ok(!meta.clans.some((c) => ['Yamanaka', 'Inuzuka'].includes(c.name)));
+  // Le joueur choisit sa famille avant validation ; le staff peut la corriger ensuite
+  const v = await register('famille1');
+  const amano = meta.families.find((f) => f.name === 'Amano');
+  const r = await v.patch('/me', { family_id: amano.id });
+  assert.equal(r.data.family.name, 'Amano');
+  const shino = meta.families.find((f) => f.name === 'Shinokawa');
+  assert.equal((await admin.patch(`/users/${v.id}`, { family_id: shino.id })).status, 200);
+  assert.equal((await admin.get(`/users/${v.id}`)).data.family.name, 'Shinokawa');
+  // Gestion des familles
+  const nf = await admin.post('/admin/families', { name: 'Famille test', kind: 'Clan mineur' });
+  assert.equal(nf.status, 201);
+  assert.equal((await admin.del(`/admin/families/${shino.id}`)).status, 200);
+  assert.equal((await admin.get(`/users/${v.id}`)).data.family, null);
+  // Correspondances : validées, réservées à l'administration
+  const bad = await admin.put('/admin/discord-roles', { map: [{ id: 'abc', type: 'famille', value: String(amano.id) }] });
+  assert.equal(bad.status, 400);
+  const ok = await admin.put('/admin/discord-roles', { map: [{ id: '123456789012345678', label: 'Amano', type: 'famille', value: String(amano.id) }, { id: '223456789012345678', type: 'pole', value: 'recrutement' }] });
+  assert.equal(ok.status, 200); assert.equal(ok.data.count, 2);
+  assert.equal((await admin.get('/admin/discord-roles')).data.map.length, 2);
+  assert.equal((await v.get('/admin/discord-roles')).status, 403);
+});

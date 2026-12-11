@@ -15,7 +15,8 @@ const TABS = [
   { key: 'categories', label: 'Catégories', perm: 'admin.site' },
   { key: 'reglages', label: 'Réglages', perm: 'admin.site' },
   { key: 'droits', label: 'Droits', perm: 'admin.site' },
-  { key: 'clans', label: 'Clans', perm: 'user.manage' },
+  { key: 'discord', label: 'Rôles Discord', perm: 'admin.site' },
+  { key: 'clans', label: 'Clans et familles', perm: 'user.manage' },
   { key: 'distinctions', label: 'Distinctions', perm: 'badge.award' },
   { key: 'journal', label: 'Journal', perm: 'audit.view' },
   { key: 'outils', label: 'Outils', perm: 'admin.site' },
@@ -33,7 +34,7 @@ export async function render(main, { tab }) {
   const a = main.querySelector('#ann');
   if (a) a.onclick = () => announceForm(null);
   const box = main.querySelector('#tab');
-  const fns = { tableau: dashboard, fiches, affectations, bataillons, categories, reglages, droits, clans, distinctions, journal, outils };
+  const fns = { tableau: dashboard, fiches, affectations, bataillons, categories, reglages, droits, discord: discordRoles, clans, distinctions, journal, outils };
   await fns[cur.key](box);
 }
 
@@ -226,14 +227,75 @@ async function droits(box) {
 async function clans(box) {
   box = fresh(box);
   const list = state.meta.clans;
-  mount(box, html`<form class="form row wrap" id="cf"><input name="name" placeholder="Nom du clan" required maxlength="60"><input name="gifts" placeholder="Dons héréditaires / Kekkei Genkai" class="grow"><button class="btn primary" type="submit">Ajouter</button></form>
+  const fams = state.meta.families || [];
+  mount(box, html`<section class="card"><h2>Clans</h2>
+    <form class="form row wrap" id="cf"><input name="name" placeholder="Nom du clan" required maxlength="60"><input name="gifts" placeholder="Dons héréditaires / Kekkei Genkai" class="grow"><button class="btn primary" type="submit">Ajouter</button></form>
     <div class="table-wrap mt"><table class="table"><thead><tr><th>Clan</th><th>Dons héréditaires</th><th></th></tr></thead>
     <tbody>${list.map((c) => html`<tr data-id="${c.id}"><td><input data-f="name" value="${c.name}"></td><td><input data-f="gifts" value="${c.gifts || ''}" class="grow"></td>
-      <td class="row nowrap"><button class="btn small ghost" data-save="${c.id}">Enregistrer</button><button class="icon-btn" data-del="${c.id}">✕</button></td></tr>`)}</tbody></table></div>`);
+      <td class="row nowrap"><button class="btn small ghost" data-save="${c.id}">Enregistrer</button><button class="icon-btn" data-del="${c.id}" aria-label="Supprimer">✕</button></td></tr>`)}</tbody></table></div></section>
+  <section class="card mt-l"><h2>Familles</h2>
+    <p class="muted small">La famille s'ajoute sur la fiche, à côté du clan. Le type est libre : famille majeure, famille, clan mineur…</p>
+    <form class="form row wrap" id="ff"><input name="name" placeholder="Nom de la famille" required maxlength="60"><input name="kind" placeholder="Type" maxlength="40"><input name="description" placeholder="Description courte" class="grow" maxlength="1000"><button class="btn primary" type="submit">Ajouter</button></form>
+    <div class="table-wrap mt"><table class="table"><thead><tr><th>Famille</th><th>Type</th><th>Description</th><th></th></tr></thead>
+    <tbody>${fams.length ? fams.map((f) => html`<tr><td><input data-f="name" value="${f.name}"></td><td><input data-f="kind" value="${f.kind || ''}"></td><td><input data-f="description" value="${f.description || ''}" class="grow"></td>
+      <td class="row nowrap"><button class="btn small ghost" data-fsave="${f.id}">Enregistrer</button><button class="icon-btn" data-fdel="${f.id}" aria-label="Supprimer">✕</button></td></tr>`) : html`<tr><td class="muted" colspan="4">Aucune famille.</td></tr>`}</tbody></table></div></section>`);
   const reload = async () => { await refreshMe(); clans(box); };
+  const val = (tr, f) => tr.querySelector(`[data-f=${f}]`).value;
   onSubmit(box.querySelector('#cf'), async (d) => { await api('/admin/clans', { method: 'POST', body: d }); toast('Clan ajouté'); reload(); });
-  on(box, 'click', '[data-save]', async (e, b) => { const tr = b.closest('tr'); await api(`/admin/clans/${b.dataset.save}`, { method: 'PUT', body: { name: tr.querySelector('[data-f=name]').value, gifts: tr.querySelector('[data-f=gifts]').value } }).catch(fail); toast('Enregistré'); });
+  on(box, 'click', '[data-save]', async (e, b) => { const tr = b.closest('tr'); await api(`/admin/clans/${b.dataset.save}`, { method: 'PUT', body: { name: val(tr, 'name'), gifts: val(tr, 'gifts') } }).catch(fail); toast('Enregistré'); });
   on(box, 'click', '[data-del]', async (e, b) => { if (await confirmBox('Supprimer ce clan ? Les fiches liées n\'auront plus de clan.', { danger: true })) { await api(`/admin/clans/${b.dataset.del}`, { method: 'DELETE' }).catch(fail); reload(); } });
+  onSubmit(box.querySelector('#ff'), async (d) => { await api('/admin/families', { method: 'POST', body: d }); toast('Famille ajoutée'); reload(); });
+  on(box, 'click', '[data-fsave]', async (e, b) => { const tr = b.closest('tr'); try { await api(`/admin/families/${b.dataset.fsave}`, { method: 'PUT', body: { name: val(tr, 'name'), kind: val(tr, 'kind'), description: val(tr, 'description') } }); await refreshMe(); toast('Enregistré'); } catch (err) { fail(err); } });
+  on(box, 'click', '[data-fdel]', async (e, b) => { if (await confirmBox('Supprimer cette famille ? Les fiches liées n\'auront plus de famille.', { danger: true })) { await api(`/admin/families/${b.dataset.fdel}`, { method: 'DELETE' }).catch(fail); reload(); } });
+}
+
+// ── Rôles Discord : ce que chaque rôle du serveur donne sur le site ───────
+const ROLE_TYPES = [
+  { key: 'role', label: 'Rôle du site' }, { key: 'grade', label: 'Grade' }, { key: 'chakra', label: 'Nature de chakra' },
+  { key: 'battalion', label: 'Bataillon' }, { key: 'clan', label: 'Clan' }, { key: 'famille', label: 'Famille' }, { key: 'pole', label: 'Pôle de la diplomatie' },
+];
+async function discordRoles(box) {
+  box = fresh(box);
+  const d = await api('/admin/discord-roles');
+  const s = state.meta.settings;
+  const values = (type) => ({
+    role: state.meta.roles.map((r) => ({ v: r.key, l: r.label })),
+    grade: s.grades.map((g) => ({ v: g, l: g })),
+    chakra: s.chakraNatures.map((c) => ({ v: c, l: c })),
+    battalion: d.battalions.map((b) => ({ v: String(b.id), l: b.name })),
+    clan: state.meta.clans.map((c) => ({ v: String(c.id), l: c.name })),
+    famille: (state.meta.families || []).map((f) => ({ v: String(f.id), l: f.name })),
+    pole: d.poles.map((p) => ({ v: p.key, l: p.name })),
+  })[type] || [];
+  const rows = d.map.map((m) => ({ ...m }));
+  mount(box, html`<section class="card">
+    <h2>Détection automatique par les rôles Discord</h2>
+    <p class="muted">À chaque connexion avec Discord, le site lit les rôles du joueur sur le serveur du village et applique les correspondances ci-dessous : clan, famille, grade, nature, bataillon, pôle de la diplomatie ou rôle du site. Elles ajoutent mais ne retirent rien : un départ se gère sur le site.</p>
+    ${!d.discord ? html`<p class="warn-card card small">La connexion Discord n'est pas encore configurée sur le serveur (variables DISCORD_CLIENT_ID et DISCORD_CLIENT_SECRET). Les correspondances s'appliqueront dès qu'elle le sera.</p>`
+      : !d.guild ? html`<p class="warn-card card small">Il manque l'identifiant du serveur Discord (variable DISCORD_GUILD_ID) pour que le site puisse lire les rôles.</p>` : ''}
+    ${d.env ? html`<p class="muted small">${d.env} correspondance(s) viennent aussi de la variable ROLE_MAP du serveur.</p>` : ''}
+    <details class="mt"><summary class="small">Trouver l'identifiant d'un rôle Discord</summary>
+      <p class="small">Dans Discord : Paramètres utilisateur › Avancés › active le <b>Mode développeur</b>. Ensuite : Paramètres du serveur › Rôles, clic droit sur le rôle › <b>Copier l'identifiant du rôle</b>.</p></details>
+    <div class="table-wrap mt"><table class="table"><thead><tr><th>Identifiant du rôle</th><th>Nom sur Discord (repère)</th><th>Donne</th><th>Valeur</th><th></th></tr></thead>
+      <tbody id="rows"></tbody></table></div>
+    <div class="actions"><button class="btn ghost" type="button" id="add">Ajouter une correspondance</button><button class="btn primary" type="button" id="save">Enregistrer</button></div>
+  </section>`);
+  const body = box.querySelector('#rows');
+  const draw = () => mount(body, rows.length ? html`${rows.map((m, i) => html`<tr data-i="${i}">
+      <td><input data-f="id" value="${m.id}" placeholder="123456789012345678" inputmode="numeric" maxlength="25"></td>
+      <td><input data-f="label" value="${m.label || ''}" placeholder="Ex. : Famille Amano" maxlength="80"></td>
+      <td><select data-f="type">${options(ROLE_TYPES, m.type, { value: (t) => t.key, label: (t) => t.label })}</select></td>
+      <td><select data-f="value">${options(values(m.type), m.value, { empty: 'Choisir…', value: (o) => o.v, label: (o) => o.l })}</select></td>
+      <td><button class="icon-btn" type="button" data-rm="${i}" aria-label="Retirer">✕</button></td></tr>`)}`
+    : html`<tr><td colspan="5" class="muted">Aucune correspondance pour l'instant.</td></tr>`);
+  draw();
+  on(body, 'input', '[data-f]', (e, el) => { rows[Number(el.closest('tr').dataset.i)][el.dataset.f] = el.value.trim(); });
+  on(body, 'change', '[data-f=type]', (e, el) => { const r = rows[Number(el.closest('tr').dataset.i)]; r.type = el.value; r.value = ''; draw(); });
+  on(body, 'click', '[data-rm]', (e, b) => { rows.splice(Number(b.dataset.rm), 1); draw(); });
+  box.querySelector('#add').onclick = () => { rows.push({ id: '', label: '', type: 'famille', value: '' }); draw(); body.querySelector('tr:last-child [data-f=id]').focus(); };
+  box.querySelector('#save').onclick = async () => {
+    try { const r = await api('/admin/discord-roles', { method: 'PUT', body: { map: rows } }); toast(`${r.count} correspondance(s) enregistrée(s)`); } catch (err) { fail(err); }
+  };
 }
 
 async function distinctions(box) {

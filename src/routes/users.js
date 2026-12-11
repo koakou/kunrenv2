@@ -17,7 +17,7 @@ router.get('/meta', (req, res) => {
     unreadMessages: require('./messages').unreadCount(req.user),
     spaces: require('./poles').spaceAccess(req.user).enter ? ['diplomatie'] : [],
   } : null;
-  res.json({ settings, roles: ROLES, perms: PERMS, me, clans: all('SELECT id, name, gifts FROM clans ORDER BY name') });
+  res.json({ settings, roles: ROLES, perms: PERMS, me, clans: all('SELECT id, name, gifts FROM clans ORDER BY name'), families: all('SELECT id, name, kind, description FROM families ORDER BY name') });
 });
 
 function fullProfile(id, viewer) {
@@ -27,8 +27,9 @@ function fullProfile(id, viewer) {
   const self = viewer && viewer.id === u.id;
   if (!self && !core.can(viewer, 'battalion.view_full')) throw new HttpError(403, 'Accès ninja requis');
   const clan = u.clan_id ? get('SELECT * FROM clans WHERE id = ?', u.clan_id) : null;
+  const family = u.family_id ? get('SELECT * FROM families WHERE id = ?', u.family_id) : null;
   const out = {
-    id: u.id, display_name: u.display_name, char_name: u.char_name, avatar: u.avatar, grade: u.grade, clan,
+    id: u.id, display_name: u.display_name, char_name: u.char_name, avatar: u.avatar, grade: u.grade, clan, family,
     chakra: u.chakra, specialties: u.specialties, gifts: u.gifts, path: u.path, fiche_status: u.fiche_status, fiche_reason: u.fiche_reason, bio: u.bio, story: u.story, xp: u.xp, roles: u.roles,
     status: u.status, created_at: u.created_at, discord: !!u.discord_id,
     battalions: core.activeBattalions(u.id).filter((b) => b.visibility !== 'staff' || self || staff || core.can(viewer, 'battalion.manage_all'))
@@ -74,6 +75,7 @@ router.patch('/me', needAuth, h((req, res) => {
       fields.chakra = JSON.stringify(list);
     }
     if ('clan_id' in b) fields.clan_id = int(b.clan_id, { min: 1 });
+    if ('family_id' in b) fields.family_id = int(b.family_id, { min: 1 });
     if ('path' in b) fields.path = b.path && getSetting('paths').includes(b.path) ? b.path : null;
     if ('gifts' in b) fields.gifts = str(b.gifts, { max: 200 });
     if (req.user.fiche_status === 'refuse') fields.fiche_status = 'brouillon';
@@ -151,11 +153,13 @@ router.get('/users', needNinja, h((req, res) => {
   else if (!staffView) where.push('EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id)');
   if (req.query.battalion) { where.push('EXISTS (SELECT 1 FROM assignments a WHERE a.user_id = u.id AND a.battalion_id = ? AND a.end_at IS NULL)'); params.push(Number(req.query.battalion)); }
   if (req.query.chakra) { where.push('u.chakra LIKE ?'); params.push(`%"${req.query.chakra}"%`); }
+  if (req.query.clan) { where.push('u.clan_id = ?'); params.push(Number(req.query.clan)); }
+  if (req.query.family) { where.push('u.family_id = ?'); params.push(Number(req.query.family)); }
   if (req.query.unassigned) where.push("NOT EXISTS (SELECT 1 FROM assignments a JOIN battalions b ON b.id = a.battalion_id WHERE a.user_id = u.id AND a.end_at IS NULL AND b.kind = 'base') AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id)");
-  const rows = all(`SELECT u.id, u.display_name, u.char_name, u.username, u.avatar, u.grade, u.xp, u.status, u.chakra, u.specialties, u.created_at, u.last_login, c.name AS clan,
+  const rows = all(`SELECT u.id, u.display_name, u.char_name, u.username, u.avatar, u.grade, u.xp, u.status, u.chakra, u.specialties, u.created_at, u.last_login, c.name AS clan, f.name AS family,
                     (SELECT GROUP_CONCAT(role) FROM user_roles r WHERE r.user_id = u.id) AS roles,
                     (SELECT GROUP_CONCAT(b.name, ' · ') FROM assignments a JOIN battalions b ON b.id = a.battalion_id WHERE a.user_id = u.id AND a.end_at IS NULL AND (b.visibility != 'staff' OR ?)) AS battalions
-                    FROM users u LEFT JOIN clans c ON c.id = u.clan_id WHERE ${where.join(' AND ')} ORDER BY u.char_name COLLATE NOCASE LIMIT 500`, staffView, ...params);
+                    FROM users u LEFT JOIN clans c ON c.id = u.clan_id LEFT JOIN families f ON f.id = u.family_id WHERE ${where.join(' AND ')} ORDER BY u.char_name COLLATE NOCASE LIMIT 500`, staffView, ...params);
   res.json(rows.map((r) => ({ ...r, chakra: core.parse(r.chakra, []), specialties: core.parse(r.specialties, []), roles: r.roles ? r.roles.split(',') : [], username: staffView ? r.username : undefined })));
 }));
 
@@ -172,6 +176,7 @@ router.patch('/users/:id', needPerm('user.manage'), h((req, res) => {
   if ('display_name' in b) f.display_name = str(b.display_name, { max: 60, required: true, name: 'Pseudo' });
   if ('grade' in b) { if (b.grade && !s.grades.includes(b.grade)) throw new HttpError(400, 'Grade inconnu'); f.grade = b.grade || null; }
   if ('clan_id' in b) f.clan_id = int(b.clan_id, { min: 1 });
+  if ('family_id' in b) f.family_id = int(b.family_id, { min: 1 });
   if ('chakra' in b) f.chakra = JSON.stringify((b.chakra || []).filter((c) => s.chakraNatures.includes(c)));
   if ('specialties' in b) f.specialties = JSON.stringify((b.specialties || []).filter((c) => s.specialties.includes(c)));
   if ('gifts' in b) f.gifts = str(b.gifts, { max: 500 });

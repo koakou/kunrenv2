@@ -70,6 +70,13 @@ module.exports = {
     { name: 'Nara', gifts: 'Manipulation des ombres' }, { name: 'Hyûga', gifts: 'Byakugan' },
     { name: 'Akimichi', gifts: 'Expansion corporelle' }, { name: 'Sans clan', gifts: '' },
   ],
+  // Familles de Konoha (lore Zenkai). Modifiables ensuite dans Administration › Clans et familles.
+  defaultFamilies: [
+    { name: 'Amano', kind: 'Famille majeure', description: "Ancienne famille de Konoha, connue pour son travail et sa présence à l'académie." },
+    { name: 'Shinokawa', kind: 'Famille', description: 'Famille de Konoha reconnue pour sa rigueur au combat, sa compétition interne et son héritage du Genjutsu.' },
+    { name: 'Fukurō', kind: 'Clan mineur', description: 'Lié aux chouettes depuis la fondation des villages. Bienveillance, discrétion et protection des sans-clan ; chaque Fukurō reçoit une chouette tutélaire à sa naissance.' },
+    { name: 'Amatsugi', kind: 'Famille', description: '' },
+  ],
   // Clans retirés car absents du lore Zenkai (supprimés des bases existantes s'ils ne sont portés par personne)
   removedClans: ['Yamanaka', 'Aburame', 'Inuzuka'],
 

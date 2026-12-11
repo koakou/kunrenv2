@@ -43,6 +43,9 @@ CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS clans (
   id INTEGER PRIMARY KEY, name TEXT UNIQUE NOT NULL, gifts TEXT, description TEXT
 );
+CREATE TABLE IF NOT EXISTS families (
+  id INTEGER PRIMARY KEY, name TEXT UNIQUE NOT NULL, kind TEXT, description TEXT
+);
 CREATE TABLE IF NOT EXISTS staff_notes (
   id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   author_id INTEGER REFERENCES users(id) ON DELETE SET NULL, content TEXT NOT NULL,
@@ -242,6 +245,7 @@ function addColumn(table, column, type) {
   if (!cols.includes(column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
 }
 addColumn('users', 'last_seen_at', 'TEXT');   // activité en temps réel (pôles, annuaire)
+addColumn('users', 'family_id', 'INTEGER REFERENCES families(id) ON DELETE SET NULL');
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 const stmtCache = new Map();
@@ -315,9 +319,17 @@ function seed() {
     setSetting('permsVersion', 2);
   }
   if (!get('SELECT 1 AS x FROM clans LIMIT 1')) for (const c of cfg.defaultClans) run('INSERT INTO clans(name, gifts) VALUES (?, ?)', c.name, c.gifts);
-  // Lore Zenkai : clans absents du serveur retirés s'ils ne sont portés par personne, clans manquants ajoutés
-  for (const name of cfg.removedClans || []) run('DELETE FROM clans WHERE name = ? AND id NOT IN (SELECT clan_id FROM users WHERE clan_id IS NOT NULL)', name);
-  for (const c of cfg.defaultClans) if (!get('SELECT 1 AS x FROM clans WHERE name = ?', c.name)) run('INSERT INTO clans(name, gifts) VALUES (?, ?)', c.name, c.gifts);
+  // Lore Zenkai, appliqué une seule fois par version (un clan ou une famille supprimé à la main ne revient pas au redémarrage)
+  const lore = getSetting('loreVersion') || 0;
+  if (lore < 1) {
+    // Clans absents du serveur retirés s'ils ne sont portés par personne, clans manquants ajoutés
+    for (const name of cfg.removedClans || []) run('DELETE FROM clans WHERE name = ? AND id NOT IN (SELECT clan_id FROM users WHERE clan_id IS NOT NULL)', name);
+    for (const c of cfg.defaultClans) if (!get('SELECT 1 AS x FROM clans WHERE name = ?', c.name)) run('INSERT INTO clans(name, gifts) VALUES (?, ?)', c.name, c.gifts);
+  }
+  if (lore < 2) {
+    for (const f of cfg.defaultFamilies || []) if (!get('SELECT 1 AS x FROM families WHERE name = ?', f.name)) run('INSERT INTO families(name, kind, description) VALUES (?,?,?)', f.name, f.kind, f.description);
+  }
+  if (lore < 2) setSetting('loreVersion', 2);
   if (!get('SELECT 1 AS x FROM poles LIMIT 1')) {
     cfg.defaultPoles.forEach((p, i) => {
       const r = run('INSERT INTO poles(key, space, name, icon, color, description, position) VALUES (?,?,?,?,?,?,?)', p.key, p.space, p.name, p.icon, p.color, p.description, i);

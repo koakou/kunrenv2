@@ -22,7 +22,7 @@ function sheet(p, { self }) {
       <p class="eyebrow">${p.roles.length ? p.roles.map((r) => state.meta.roles.find((x) => x.key === r)?.label || r).join(' · ') : 'Visiteur'}${p.status === 'suspendu' ? ' · SUSPENDU' : ''}</p>
       <h1>${p.char_name || p.display_name}</h1>
       <div class="row wrap">${p.grade ? html`<span class="grade-chip">${p.grade}</span>` : ''}${natures(p.chakra)}${p.path ? pill(p.path) : ''}
-        ${p.gifts ? pill('Kekkei Genkai : ' + p.gifts, 'accent') : ''}${p.clan ? pill('Clan ' + p.clan.name) : ''}</div>
+        ${p.gifts ? pill('Kekkei Genkai : ' + p.gifts, 'accent') : ''}${p.clan ? pill('Clan ' + p.clan.name) : ''}${p.family ? html`<span class="pill" title="${p.family.description || ''}">Famille ${p.family.name}${p.family.kind && p.family.kind !== 'Famille' ? ` · ${p.family.kind}` : ''}</span>` : ''}</div>
       <div class="row wrap mt">${p.battalions.map(batTag)}</div>
     </div>
     <div class="stat-col"><div class="big-stat"><b data-count="${p.xp}">${p.xp}</b><small>XP</small></div>${xpBar(p)}</div>
@@ -65,11 +65,12 @@ export async function me(main) {
       <header class="card-head"><h2>Ma fiche personnelle</h2>${status(p.fiche_status)}</header>
       ${p.fiche_status === 'refuse' ? html`<p class="bad-text">Refusée : ${p.fiche_reason}</p>` : ''}
       ${p.fiche_status === 'a_valider' ? html`<p>Ta fiche est envoyée. Un administrateur va la valider : tu recevras une notification et tu seras affecté à un bataillon de base.</p>` : html`
-      <p class="muted">Ton nom, ton clan, ta nature de chakra et ta voie. Une seule nature avant le grade ${s.secondNatureMinGrade}.</p>
+      <p class="muted">Ton nom, ton clan, ta famille, ta nature de chakra et ta voie. Une seule nature avant le grade ${s.secondNatureMinGrade}.</p>
       <form class="form" id="ff">
         <div class="grid-2">
           <label class="field"><span>Nom du personnage</span><input name="char_name" required maxlength="60" value="${p.char_name || ''}"></label>
           <label class="field"><span>Clan</span><select name="clan_id" data-num>${options(state.meta.clans, p.clan && p.clan.id, { empty: '—', value: (c) => c.id, label: (c) => c.name })}</select></label>
+          <label class="field"><span>Famille</span><select name="family_id" data-num>${options(state.meta.families || [], p.family && p.family.id, { empty: '—', value: (f) => f.id, label: (f) => f.name })}</select></label>
           <label class="field"><span>Nature de chakra</span><select name="nature" required>${options(s.chakraNatures, p.chakra[0], { empty: 'Choisir…' })}</select></label>
           <label class="field"><span>Voie</span><select name="path">${options(s.paths, p.path, { empty: '—' })}</select></label>
           <label class="field"><span>Kekkei Genkai (s'il y en a)</span><input name="gifts" maxlength="200" value="${p.gifts || ''}" placeholder="Sans Kekkei Genkai"></label>
@@ -83,7 +84,7 @@ export async function me(main) {
       <label class="field"><span>Pseudo affiché</span><input name="display_name" maxlength="60" value="${p.display_name}"></label>
       <label class="field"><span>Description</span><textarea name="bio" rows="3" maxlength="1000">${p.bio || ''}</textarea></label>
       <label class="field"><span>Histoire du personnage</span><textarea name="story" rows="6" maxlength="8000">${p.story || ''}</textarea></label>
-      <p class="muted small">Le grade, les natures, le clan et les bataillons sont modifiés par le staff.</p>
+      <p class="muted small">Le grade, les natures, le clan, la famille et les bataillons sont modifiés par le staff.</p>
       <div class="actions"><button class="btn primary" type="submit">Enregistrer</button></div></form></section>` : ''}
     <section class="card mt-l"><h2>Compte</h2>
       <p class="small">${p.discord ? '✔ Compte lié à Discord.' : 'Compte local.'} ${p.has_password ? 'Mot de passe défini.' : 'Pas de mot de passe (connexion Discord uniquement).'}</p>
@@ -97,7 +98,7 @@ export async function me(main) {
   if (ff && editableFiche) {
     const save = async () => {
       const d = Object.fromEntries(new FormData(ff));
-      await api('/me', { method: 'PATCH', body: { char_name: d.char_name, clan_id: d.clan_id ? Number(d.clan_id) : null, chakra: d.nature ? [d.nature] : [], path: d.path || null, gifts: d.gifts, bio: d.bio } });
+      await api('/me', { method: 'PATCH', body: { char_name: d.char_name, clan_id: d.clan_id ? Number(d.clan_id) : null, family_id: d.family_id ? Number(d.family_id) : null, chakra: d.nature ? [d.nature] : [], path: d.path || null, gifts: d.gifts, bio: d.bio } });
     };
     ff.addEventListener('submit', async (e) => { e.preventDefault(); try { await save(); await refreshMe(); toast('Fiche enregistrée'); } catch (err) { fail(err); } });
     main.querySelector('#submit-fiche').onclick = async () => {
@@ -145,6 +146,7 @@ export async function view(main, { id }) {
       <label class="field"><span>Pseudo</span><input name="display_name" maxlength="60" value="${p.display_name}"></label>
       <label class="field"><span>Grade</span><select name="grade">${options(s.grades, p.grade, { empty: '—' })}</select></label>
       <label class="field"><span>Clan</span><select name="clan_id" data-num>${options(state.meta.clans, p.clan && p.clan.id, { empty: '—', value: (c) => c.id, label: (c) => c.name })}</select></label>
+      <label class="field"><span>Famille</span><select name="family_id" data-num>${options(state.meta.families || [], p.family && p.family.id, { empty: '—', value: (f) => f.id, label: (f) => f.name })}</select></label>
       <label class="field"><span>Voie</span><select name="path">${options(s.paths, p.path, { empty: '—' })}</select></label>
       <label class="field"><span>Kekkei Genkai / dons</span><input name="gifts" maxlength="500" value="${p.gifts || ''}"></label></div>
       <fieldset class="field"><legend>Natures de chakra (2 à partir de ${s.secondNatureMinGrade})</legend>${checks('chakra', s.chakraNatures, p.chakra)}</fieldset>
@@ -203,6 +205,8 @@ export async function directory(main, { query }) {
       <input type="search" id="q" placeholder="Nom…" value="${query.q || ''}">
       <select id="bat"><option value="">Tous les bataillons</option>${options(bats, query.bataillon, { value: (b) => b.id, label: (b) => b.name })}</select>
       <select id="nat"><option value="">Toutes les natures</option>${options(s.chakraNatures, query.nature)}</select>
+      <select id="clan"><option value="">Tous les clans</option>${options(state.meta.clans, '', { value: (c) => c.id, label: (c) => c.name })}</select>
+      ${(state.meta.families || []).length ? html`<select id="fam"><option value="">Toutes les familles</option>${options(state.meta.families, '', { value: (f) => f.id, label: (f) => f.name })}</select>` : ''}
       ${can('user.manage') ? html`<select id="role"><option value="">Tous les ninjas</option><option value="visiteur">Visiteurs</option>${options(state.meta.roles, '', { value: (r) => r.key, label: (r) => r.label })}</select>
         <label class="check"><input type="checkbox" id="unassigned"><span>Sans bataillon de base</span></label>` : ''}
     </div>
@@ -211,11 +215,11 @@ export async function directory(main, { query }) {
   const load = async () => {
     const p = new URLSearchParams();
     const v = (sel) => { const el = main.querySelector(sel); return el ? (el.type === 'checkbox' ? (el.checked ? '1' : '') : el.value) : ''; };
-    if (v('#q')) p.set('q', v('#q')); if (v('#bat')) p.set('battalion', v('#bat')); if (v('#nat')) p.set('chakra', v('#nat'));
+    if (v('#q')) p.set('q', v('#q')); if (v('#bat')) p.set('battalion', v('#bat')); if (v('#nat')) p.set('chakra', v('#nat')); if (v('#clan')) p.set('clan', v('#clan')); if (v('#fam')) p.set('family', v('#fam'));
     if (v('#role')) p.set('role', v('#role')); if (v('#unassigned')) p.set('unassigned', '1');
     const users = await api('/users?' + p);
     mount(main.querySelector('#res'), users.length ? html`<p class="muted small">${users.length} résultat(s)</p><div class="ninja-grid">${users.map((u) => html`<a class="ninja-card" href="#/ninjas/${u.id}">
-      ${avatar(u, 48)}<div><b>${u.char_name || u.display_name}</b><small>${u.grade || (u.roles.length ? '' : 'Visiteur')}${u.clan ? ' · ' + u.clan : ''}</small>
+      ${avatar(u, 48)}<div><b>${u.char_name || u.display_name}</b><small>${u.grade || (u.roles.length ? '' : 'Visiteur')}${u.clan ? ' · ' + u.clan : ''}${u.family ? ' · ' + u.family : ''}</small>
       <div class="row wrap">${natures(u.chakra)}</div><small class="muted clamp">${u.battalions || 'Sans bataillon'}</small></div><span class="xp">${u.xp} XP</span></a>`)}</div>` : empty('Aucun ninja trouvé.'));
   };
   main.querySelectorAll('.filters input, .filters select').forEach((el) => el.addEventListener('input', () => { clearTimeout(t); t = setTimeout(load, 250); }));

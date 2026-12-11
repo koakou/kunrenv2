@@ -2,7 +2,7 @@
 // sauvegarde, exports CSV, vérification de configuration.
 const fs = require('fs');
 const router = require('express').Router();
-const { all, get, run, allSettings, setSetting, DEFAULT_SETTINGS, DB_FILE } = require('../db');
+const { all, get, run, allSettings, getSetting, setSetting, DEFAULT_SETTINGS, DB_FILE } = require('../db');
 const core = require('../core');
 const lists = require('../lists');
 const { ROLES, PERMS } = require('../perms');
@@ -94,6 +94,54 @@ router.delete('/clans/:id', needPerm('user.manage'), h((req, res) => {
   res.json({ ok: true });
 }));
 
+// ── Familles ───────────────────────────────────────────────────────────────
+const readFamily = (b) => [str(b.name, { max: 60, required: true, name: 'Nom' }), str(b.kind, { max: 40 }), str(b.description, { max: 1000 })];
+router.post('/families', needPerm('user.manage'), h((req, res) => {
+  const r = run('INSERT INTO families(name, kind, description) VALUES (?,?,?)', ...readFamily(req.body));
+  core.audit(req.user, 'famille créée', req.body.name);
+  res.status(201).json({ id: r.id });
+}));
+router.put('/families/:id', needPerm('user.manage'), h((req, res) => {
+  run('UPDATE families SET name = ?, kind = ?, description = ? WHERE id = ?', ...readFamily(req.body), Number(req.params.id));
+  res.json({ ok: true });
+}));
+router.delete('/families/:id', needPerm('user.manage'), h((req, res) => {
+  const id = Number(req.params.id);
+  const f = get('SELECT name FROM families WHERE id = ?', id);
+  run('UPDATE users SET family_id = NULL WHERE family_id = ?', id);
+  run('DELETE FROM families WHERE id = ?', id);
+  core.audit(req.user, 'famille supprimée', f && f.name);
+  res.json({ ok: true });
+}));
+
+// ── Rôles Discord → site (détection automatique à la connexion Discord) ────
+const ROLE_TYPES = ['role', 'grade', 'chakra', 'battalion', 'clan', 'famille', 'pole'];
+router.get('/discord-roles', needPerm('admin.site'), h((req, res) => {
+  res.json({
+    map: getSetting('discordRoleMap') || [],
+    env: (process.env.ROLE_MAP || '').split(',').map((x) => x.trim()).filter(Boolean).length,
+    guild: !!process.env.DISCORD_GUILD_ID, discord: !!(process.env.DISCORD_CLIENT_ID && process.env.DISCORD_CLIENT_SECRET),
+    battalions: all("SELECT id, name FROM battalions WHERE status = 'actif' ORDER BY name"),
+    poles: all('SELECT key, name, space FROM poles ORDER BY position, name'),
+  });
+}));
+router.put('/discord-roles', needPerm('admin.site'), h((req, res) => {
+  const list = Array.isArray(req.body.map) ? req.body.map : [];
+  if (list.length > 300) throw new HttpError(400, 'Trop de correspondances');
+  const clean = list.map((m) => ({
+    id: String(m.id || '').trim(), type: String(m.type || ''), value: String(m.value || '').trim(), label: str(m.label, { max: 80 }) || '',
+  })).filter((m) => m.id || m.value);
+  for (const m of clean) {
+    if (!/^\d{5,25}$/.test(m.id)) throw new HttpError(400, `Identifiant de rôle Discord invalide : « ${m.id || 'vide'} » (uniquement des chiffres)`);
+    if (!ROLE_TYPES.includes(m.type)) throw new HttpError(400, 'Type de correspondance inconnu');
+    if (!m.value) throw new HttpError(400, `Choisis ce que donne le rôle ${m.label || m.id}`);
+    if (m.type === 'role' && !ROLES.some((r) => r.key === m.value)) throw new HttpError(400, 'Rôle du site inconnu');
+  }
+  setSetting('discordRoleMap', clean);
+  core.audit(req.user, 'rôles Discord modifiés', `${clean.length} correspondance(s)`);
+  res.json({ ok: true, count: clean.length });
+}));
+
 // ── Distinctions ───────────────────────────────────────────────────────────
 function readBadge(b) {
   const rule = b.rule_type || null;
@@ -163,7 +211,7 @@ router.get('/config-check', needPerm('admin.site'), h((req, res) => {
     { label: 'Adresse publique du site (BASE_URL)', ok: env('BASE_URL'), hint: '.env → BASE_URL=https://ton-site.fr' },
     { label: 'Application Discord (DISCORD_CLIENT_ID / SECRET)', ok: env('DISCORD_CLIENT_ID') && env('DISCORD_CLIENT_SECRET'), hint: 'https://discord.com/developers/applications' },
     { label: 'Serveur Discord obligatoire (DISCORD_GUILD_ID)', ok: env('DISCORD_GUILD_ID'), hint: 'Clic droit sur le serveur → Copier l\'identifiant' },
-    { label: 'Correspondance rôles Discord → site (ROLE_MAP)', ok: env('ROLE_MAP'), hint: 'Voir .env.example' },
+    { label: 'Correspondance rôles Discord → site', ok: env('ROLE_MAP') || (getSetting('discordRoleMap') || []).length > 0, hint: 'Administration → Rôles Discord' },
     { label: 'Webhook Discord pour les annonces', ok: !!(s.discordWebhook || process.env.DISCORD_WEBHOOK_URL), hint: 'Réglages → Discord' },
     { label: 'Mot de passe admin changé', ok: !!process.env.ADMIN_PASSWORD && process.env.ADMIN_PASSWORD !== 'change-moi', hint: '.env → ADMIN_PASSWORD' },
     { label: 'Noms définitifs des bataillons de base', ok: !all("SELECT name FROM battalions WHERE kind = 'base'").some((b) => /^\d+e?r? bataillon –/.test(b.name)), hint: 'Bataillons → Modifier (noms provisoires)' },
@@ -190,7 +238,7 @@ function csv(rows) {
   return '﻿' + [cols.join(';'), ...rows.map((r) => cols.map((c) => esc(r[c])).join(';'))].join('\n');
 }
 const EXPORTS = {
-  ninjas: () => all(`SELECT u.id, u.char_name AS personnage, u.display_name AS pseudo, c.name AS clan, u.grade, u.chakra AS natures, u.xp, u.status AS statut,
+  ninjas: () => all(`SELECT u.id, u.char_name AS personnage, u.display_name AS pseudo, c.name AS clan, (SELECT name FROM families f WHERE f.id = u.family_id) AS famille, u.grade, u.chakra AS natures, u.xp, u.status AS statut,
                      (SELECT GROUP_CONCAT(role) FROM user_roles r WHERE r.user_id = u.id) AS roles,
                      (SELECT GROUP_CONCAT(b.name, ' | ') FROM assignments a JOIN battalions b ON b.id = a.battalion_id WHERE a.user_id = u.id AND a.end_at IS NULL) AS bataillons
                      FROM users u LEFT JOIN clans c ON c.id = u.clan_id ORDER BY u.char_name`),

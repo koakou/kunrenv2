@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 1.3.1 – décembre 2026
+- **Familles** : champ « Famille » sur la fiche ninja, à côté du clan (Amano, Shinokawa, Fukurō, Amatsugi au départ), filtre dans l'annuaire, gestion dans Administration › Clans et familles.
+- **Rôles Discord** : nouvelle page d'administration pour dire ce que donne chaque rôle du serveur (clan, famille, grade, nature, bataillon, pôle de la diplomatie, rôle du site). Appliqué à chaque connexion avec Discord, sans bot. La variable ROLE_MAP reste prise en compte.
+- Le lore (clans retirés ou ajoutés, familles) n'est appliqué qu'une fois : un clan ou une famille supprimé à la main ne revient plus au redémarrage.
+
 ## 1.3.0 – décembre 2026
 - **Espace Diplomatie**, séparé de Kunren avec ses propres accès (les rôles instructeur, chef, etc. n'y donnent pas accès) : pôles Formation diplomatique, Administration et Recrutement, membres classés par rang (responsable, adjoint, membre), présence et activité en direct, documents réservés aux membres ou aux cadres.
 - Relations avec les villages (Suna, Kiri, Kumo, Iwa, Ame) : statut, dirigeant, notes, historique des changements.
