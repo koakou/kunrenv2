@@ -88,10 +88,12 @@ router.get('/village/now', h((req, res) => {
     ...all(`SELECT e.id, e.title, e.starts_at AS at, e.battalion_id, e.members_only, (SELECT COUNT(*) FROM registrations r WHERE r.event_id = e.id AND r.presence = 'present') AS present
             FROM events e WHERE e.status = 'termine' ORDER BY e.starts_at DESC LIMIT 8`).filter((e) => eventVisible(e, req.user))
       .map((r) => ({ at: iso(r.at), icon: '巻', text: `Séance « ${r.title} » terminée${r.present ? ` · ${r.present} présent(s)` : ''}`, link: `#/evenements/${r.id}` })),
-    ...all('SELECT id, title, created_at AS at FROM announcements WHERE battalion_id IS NULL ORDER BY created_at DESC LIMIT 4')
-      .map((r) => ({ at: iso(r.at), icon: '📣', text: r.title, link: '#/annonces' })),
+    ...all('SELECT id, title, link, created_at AS at FROM announcements WHERE battalion_id IS NULL ORDER BY created_at DESC LIMIT 4')
+      .map((r) => ({ at: iso(r.at), icon: '📣', text: r.title, link: r.link || '#/annonces' })),
   ].filter((f) => f.at && f.at <= new Date(now + 60e3).toISOString()).sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 10);
-  res.json({ now: nowIso, live, next, mine, feed });
+  // Sections qui recrutent en ce moment (appels à candidatures ouverts)
+  const calls = req.user ? require('./calls').openCalls() : [];
+  res.json({ now: nowIso, live, next, mine, feed, calls });
 }));
 
 module.exports = router;

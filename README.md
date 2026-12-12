@@ -60,6 +60,7 @@ avec une rotation qui répartit la charge.
 | **Casiers** | Espace privé de préparation pour l'instruction (cours, entraînement, mise en situation, évaluation, notes, tâches) et pour la diplomatie (formations, négociations). Modèles prêts à remplir, enregistrement automatique, partage à l'instruction ou relecture par les cadres d'un pôle avant validation |
 | **Mode séance** | Une préparation jointe à une séance s'affiche en plein écran pendant le cours : étapes, minuteur, aide-mémoire. Bouton « Prévenir les inscrits » pour envoyer un message à tous les participants |
 | **Repérage** | Parchemin numérique : signalé → réétude → convoqué → accepté/refusé |
+| **Appels à candidatures** | Une section du village (conseil, unité, pôle) publie un appel : annonce, grade minimum, places, date limite, questions. Les ninjas concernés sont prévenus, candidatent en ligne et suivent leur dossier ; les recruteurs nommés lisent, notent en privé, proposent un entretien et décident (motif obligatoire en cas de refus) |
 | **Candidatures et tests** | Candidature spontanée (si conditions remplies) ou convocation, **test écrit en ligne** (QCM auto-corrigés + questions ouvertes, chrono, date limite), correcteur désigné, refus toujours motivé |
 | **Opérations** | Guerre, capture (suivi de la cible), mission. **Mobilisation de bataillons entiers**, rotation suggérée, confirmations de présence, rôles et moyens (dons héréditaires), compte rendu, distinctions |
 | **Escouades** | Captures de drapeau et petites missions, rattachées à un bataillon ou mixtes |
@@ -268,6 +269,7 @@ Toutes les routes sont sous `/api` et renvoient du JSON. Les requêtes d'écritu
 | Opérations | `GET/POST /operations`, `POST /operations/:id/mobilize`, `POST /operations/:id/respond` |
 | Catégories | `GET /admin/lists`, `POST /admin/lists/:liste`, `PATCH /admin/lists/:liste`, `POST /admin/lists/:liste/delete`, `PUT /admin/lists/:liste/order` |
 | Casiers | `GET /locker/:space`, `POST /locker/:space`, `GET/PATCH/DELETE /locker/item/:id`, `/propose` (partage ou relecture), `/review`, `/withdraw`, `/copy`, `/publish` |
+| Appels | `GET /calls`, `POST /calls`, `GET/PATCH/DELETE /calls/:id`, `POST /calls/:id/apply`, `POST /calls/:id/withdraw`, `PATCH /calls/:id/applications/:id` |
 | Push | `GET /push/key`, `POST /push/subscribe`, `POST /push/unsubscribe`, `POST /push/test` |
 | Divers | `/squads`, `/announcements`, `/notifications`, `/leaderboard`, `GET /village/now`, `POST /events/:id/notify`, `/admin/*`, `GET /calendar/:token.ics` |
 
@@ -277,16 +279,17 @@ Toutes les routes sont sous `/api` et renvoient du JSON. Les requêtes d'écritu
 npm test
 ```
 
-Les 25 tests rejouent les critères de validation du cahier des charges : un aspirant crée un compte et s'inscrit,
+Les 26 tests rejouent les critères de validation du cahier des charges : un aspirant crée un compte et s'inscrit,
 la liste d'attente avance, le livret validé déclenche l'affectation équilibrée, chaque rôle ne voit que son panel,
 le parcours repérage → test → correction → bataillon spécialisé fonctionne, la mobilisation prévient tous les membres,
-les casiers restent privés jusqu'au partage ou à la validation, et toutes les actions sensibles sont journalisées. Ils tournent aussi sur GitHub à chaque envoi (GitHub Actions).
+les casiers restent privés jusqu'au partage ou à la validation, une candidature à un appel n'est lue que par ses recruteurs, et toutes les actions sensibles sont journalisées. Ils tournent aussi sur GitHub à chaque envoi (GitHub Actions).
 
 ## Feuille de route
 
 - [ ] Lien avec le serveur Nanos World (présence en jeu, validation automatique de certaines activités)
 - [x] Bot Discord avec commandes (`/livret`, `/sync`, `/cours`, `/honneur`, `/bataillons`, `/site`)
 - [x] Casiers de préparation, mode séance et notifications push
+- [x] Appels à candidatures des sections du village
 - [ ] Commandes d'inscription et de mobilisation depuis Discord
 - [ ] Fiches publiques des personnages et journal public du village
 - [ ] Import des fiches depuis Senshuken (avec l'accord de ses administrateurs)

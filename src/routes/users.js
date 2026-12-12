@@ -18,9 +18,10 @@ router.get('/meta', (req, res) => {
     spaces: require('./poles').spaceAccess(req.user).enter ? ['diplomatie'] : [],
     locker: require('./lockers').canUse(req.user, 'kunren'),
     push: require('../push').count(req.user.id),
+    calls: require('./calls').toRead(req.user),
   } : null;
   // Annonce flash en cours (bandeau en haut du site) : générale, ou d'un bataillon du joueur
-  const flash = get(`SELECT a.id, a.title, a.body, a.battalion_id, b.name AS battalion FROM announcements a LEFT JOIN battalions b ON b.id = a.battalion_id
+  const flash = get(`SELECT a.id, a.title, a.body, a.battalion_id, a.link, b.name AS battalion FROM announcements a LEFT JOIN battalions b ON b.id = a.battalion_id
                      WHERE a.flash_until > ? AND (a.battalion_id IS NULL OR a.battalion_id IN (SELECT battalion_id FROM assignments WHERE user_id = ? AND end_at IS NULL))
                      ORDER BY a.created_at DESC, a.id DESC LIMIT 1`, new Date().toISOString(), req.user ? req.user.id : 0) || null;
   res.json({ settings, roles: ROLES, perms: PERMS, me, flash, clans: all('SELECT id, name, gifts FROM clans ORDER BY name'), families: all('SELECT id, name, kind, description FROM families ORDER BY name') });

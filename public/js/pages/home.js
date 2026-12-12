@@ -119,7 +119,7 @@ async function villageNow(box) {
   let data;
   try { data = await api('/village/now'); } catch { box.remove(); return; }
   if (!document.body.contains(box)) return;
-  const { live, next, mine, feed } = data;
+  const { live, next, mine, feed, calls = [] } = data;
   const mineExtra = mine && !next.some((e) => e.id === mine.id) ? mine : null;
   mount(box, html`<div class="now-main">
       <header class="now-head"><span class="now-kanji" aria-hidden="true">今</span><div><p class="eyebrow">En ce moment au village</p>
@@ -132,7 +132,10 @@ async function villageNow(box) {
           <small>${e.capacity ? `${e.registered}/${e.capacity} places prises` : `${e.registered} inscrit(s)`}${e.battalion ? ` · ${e.battalion}` : ''}</small></div></a>`)}
         ${mineExtra ? html`<a class="now-item mine" href="#/evenements/${mineExtra.id}"><span class="cd-box"><b data-cd="${mineExtra.starts_at}">…</b><small>avant ta séance</small></span><div class="grow"><b>${mineExtra.title}</b><small>Ta prochaine inscription · ${fmtDateTime(mineExtra.starts_at)}</small></div></a>` : ''}
         ${!live.length && !next.length && !mineExtra ? html`<p class="muted">Aucune séance prévue pour le moment. Les instructeurs préparent la suite.</p>` : ''}
-      </div></div>
+      </div>
+      ${calls.length ? html`<div class="now-calls"><h3>Ils recrutent</h3>${calls.map((c) => html`<a class="now-call" href="#/appels/${c.id}">
+        <span class="now-seal" aria-hidden="true">${c.icon || '募'}</span><div class="grow"><b>${c.section}</b><small>${c.title}${c.min_grade ? ` · ${c.min_grade} minimum` : ''}${c.closes_at ? ` · jusqu'au ${fmtDate(c.closes_at)}` : ''}</small></div>
+        <span class="now-go" aria-hidden="true">→</span></a>`)}</div>` : ''}</div>
     <div class="now-feed"><h3>Nouvelles du village</h3>
       ${feed.length ? html`<ul class="now-list">${feed.map((f) => html`<li><span class="now-ico" style="${f.color ? `--c:${f.color}` : ''}">${f.icon}</span><div><a href="${f.link}">${f.text}</a><small>${ago(f.at)}</small></div></li>`)}</ul>`
     : html`<p class="muted small">Pas encore de nouvelles.</p>`}</div>`);

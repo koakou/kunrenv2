@@ -269,6 +269,37 @@ CREATE TABLE IF NOT EXISTS push_subscriptions (
 `);
 addColumn('events', 'plan', 'TEXT');                 // déroulé préparé (JSON) : objectifs, étapes minutées, matériel
 addColumn('announcements', 'flash_until', 'TEXT');   // annonce flash : bandeau en haut du site jusqu'à cette date
+addColumn('announcements', 'link', 'TEXT');          // page ouverte par le bandeau (ex. un appel à candidatures)
+
+// Appels à candidatures des sections du village (v1.6) : une annonce, des conditions, des questions ;
+// les recruteurs nommés lisent les candidatures, les étudient et décident.
+db.exec(`
+CREATE TABLE IF NOT EXISTS calls (
+  id INTEGER PRIMARY KEY, section TEXT NOT NULL, title TEXT NOT NULL, icon TEXT, body TEXT,
+  min_grade TEXT, conditions TEXT NOT NULL DEFAULT '[]', questions TEXT NOT NULL DEFAULT '[]',
+  places INTEGER, closes_at TEXT,
+  status TEXT NOT NULL DEFAULT 'brouillon',          -- brouillon | ouvert | clos
+  published_at TEXT, created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS call_recruiters (
+  call_id INTEGER NOT NULL REFERENCES calls(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  PRIMARY KEY (call_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS call_applications (
+  id INTEGER PRIMARY KEY, call_id INTEGER NOT NULL REFERENCES calls(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  answers TEXT NOT NULL DEFAULT '[]',
+  status TEXT NOT NULL DEFAULT 'envoyee',            -- envoyee | etude | entretien | retenue | refusee | retiree
+  message TEXT,                                      -- message au candidat : motif du refus, rendez-vous d'entretien…
+  notes TEXT,                                        -- notes privées des recruteurs, jamais montrées au candidat
+  decided_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (call_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_call_apps ON call_applications(call_id, status);
+`);
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 const stmtCache = new Map();
@@ -343,6 +374,12 @@ function seed() {
     const { PERMS_V2 } = require('./perms');
     for (const [role, perms] of Object.entries(PERMS_V2)) for (const p of perms) run('INSERT OR IGNORE INTO role_permissions(role, perm) VALUES (?, ?)', role, p);
     setSetting('permsVersion', 2);
+  }
+  // Droits ajoutés en v1.6 (appels à candidatures), même principe
+  if ((getSetting('permsVersion') || 1) < 3) {
+    const { PERMS_V3 } = require('./perms');
+    for (const [role, perms] of Object.entries(PERMS_V3)) for (const p of perms) run('INSERT OR IGNORE INTO role_permissions(role, perm) VALUES (?, ?)', role, p);
+    setSetting('permsVersion', 3);
   }
   if (!get('SELECT 1 AS x FROM clans LIMIT 1')) for (const c of cfg.defaultClans) run('INSERT INTO clans(name, gifts) VALUES (?, ?)', c.name, c.gifts);
   // Lore Zenkai, appliqué une seule fois par version (un clan ou une famille supprimé à la main ne revient pas au redémarrage)

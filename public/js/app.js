@@ -14,6 +14,7 @@ import * as misc from './pages/misc.js';
 import * as dip from './pages/diplomatie.js';
 import * as msg from './pages/messages.js';
 import * as locker from './pages/locker.js';
+import * as calls from './pages/calls.js';
 import { listenPush, disablePush } from './push.js';
 import { reveal, checkMilestones } from './fx.js';
 import { initPalette } from './palette.js';
@@ -36,6 +37,8 @@ const ROUTES = [
   ['ninjas/:id', profile.view],
   ['candidatures', recruitment.mine],
   ['candidatures/:id', recruitment.dossier],
+  ['appels', calls.list],
+  ['appels/:id', calls.page],
   ['reperage', recruitment.scouting],
   ['recrutement', recruitment.manage],
   ['tests', recruitment.tests],
@@ -85,6 +88,7 @@ function navGroups() {
     const mine = [{ href: '#/fiche', icon: '忍', label: 'Mon livret', key: 'fiche' }];
     if (isNinja()) {
       mine.push({ href: '#/candidatures', icon: '志', label: 'Candidatures', key: 'candidatures' });
+      mine.push({ href: '#/appels', icon: '募', label: 'On recrute', key: 'appels', badge: me.calls });
       mine.push({ href: '#/operations', icon: '戦', label: 'Opérations', key: 'operations' });
       mine.push({ href: '#/escouades', icon: '班', label: 'Escouades', key: 'escouades' });
       mine.push({ href: '#/ninjas', icon: '名', label: 'Registre', key: 'ninjas' });
@@ -168,7 +172,7 @@ const FLASH_KEY = 'kunren-flash-vu';
 function flashBanner() {
   const f = state.meta && state.meta.flash;
   if (!f || localStorage.getItem(FLASH_KEY) === String(f.id)) return '';
-  const link = f.battalion_id ? `#/bataillons/${f.battalion_id}` : '#/annonces';
+  const link = f.link || (f.battalion_id ? `#/bataillons/${f.battalion_id}` : '#/annonces');
   const body = (f.body || '').replace(/\s+/g, ' ').trim();
   return html`<div class="flash-banner" role="status"><span class="flash-ico" aria-hidden="true">📣</span>
     <a href="${link}" class="grow"><b>${f.battalion ? `${f.battalion} · ` : ''}${f.title}</b>${body ? html`<span>${body.length > 140 ? body.slice(0, 138) + '…' : body}</span>` : ''}</a>

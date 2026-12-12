@@ -72,6 +72,19 @@ exports.seedDemo = function seedDemo() {
     for (const u of [ids.taro, ids.yuki, ids.choro]) run('INSERT OR IGNORE INTO squad_members(squad_id, user_id) VALUES (?,?)', sq, u);
     run('INSERT INTO announcements(title, body, pinned, author_id) VALUES (?,?,1,?)', 'Ouverture de la plateforme des bataillons', 'Chaque ninja est désormais rattaché à un bataillon. Consultez votre livret et inscrivez-vous aux cours de la semaine.', ids.kage);
     run('INSERT INTO announcements(battalion_id, title, body, author_id) VALUES (?,?,?,?)', med, 'Recrutement ouvert', 'Le bataillon médical recrute. Le test écrit est disponible depuis la page du bataillon.', ids.chefmedic);
+
+    // Appel à candidatures d'une section du village, avec deux candidatures en cours d'étude
+    const call = run(`INSERT INTO calls(section, title, icon, body, min_grade, conditions, questions, places, closes_at, status, published_at, created_by)
+                      VALUES (?,?,?,?,?,?,?,?,?, 'ouvert', ?, ?)`, 'Conseil stratégique militaire', 'Le Conseil stratégique militaire recrute', '戦',
+    'Le Conseil réunit les shinobi qui pensent la stratégie du village : défense, mobilisations, préparation des opérations.\n\nNous cherchons des profils sérieux et réfléchis, capables de défendre leurs idées en équipe. Les places sont limitées : nous privilégions la qualité à la quantité.',
+    'Konin', JSON.stringify(['Être sérieux et impliqué', 'Faire preuve d\'une activité régulière', 'Avoir un intérêt pour la stratégie et le domaine militaire', 'Savoir travailler en équipe et défendre ses idées']),
+    JSON.stringify(['Pourquoi vous ?', 'Projet / Idées']), 3, at(10, 23), new Date(Date.now() - 2 * 864e5).toISOString(), ids.kage).id;
+    run('INSERT INTO call_recruiters(call_id, user_id) VALUES (?, ?)', call, ids.commandant);
+    run("INSERT INTO call_applications(call_id, user_id, answers, status) VALUES (?,?,?, 'envoyee')", call, ids.evaluatrice,
+      JSON.stringify(['J\'organise déjà les captures de mon bataillon. Je veux mettre cette expérience au service de tout le village.', 'Un registre des cibles suivies et un compte rendu après chaque capture, pour que le Conseil décide sur des faits.']));
+    run("INSERT INTO call_applications(call_id, user_id, answers, status, message, notes, decided_by) VALUES (?,?,?, 'entretien', ?, ?, ?)", call, ids.chefmedic,
+      JSON.stringify(['Sur le terrain, c\'est le poste de soins qui décide de qui rentre. La stratégie doit en tenir compte dès le départ.', 'Placer un médecin dans chaque mobilisation et préparer les replis avec le bataillon médical.']),
+      'Samedi 21 h, salle du Conseil.', 'Profil solide côté soins, à creuser sur la stratégie générale.', ids.commandant);
   });
   for (const u of all('SELECT id FROM users')) core.checkBadges(u.id);
   console.log('Données de démonstration créées. Comptes : kage, commandant, chefmedic, instructeur, evaluatrice, haru, taro, yuki, choro, rin, visiteur – mot de passe konoha123');

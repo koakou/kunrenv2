@@ -33,7 +33,7 @@ export async function announcements(main) {
   mount(main, html`<section class="page narrow">
     <header class="page-head"><h1>Annonces</h1>${can('announcement.general') ? html`<button class="btn primary" id="new">Annonce générale</button>` : ''}</header>
     ${list.length ? list.map((a) => html`<article class="card announce ${a.pinned ? 'pinned' : ''}"><h2>${a.pinned ? '📌 ' : ''}${a.title}</h2>
-      <p class="muted small">${a.flash_until && a.flash_until > new Date().toISOString() ? html`<span class="pill accent">📣 Bandeau actif</span> ` : ''}${a.battalion || 'Annonce générale'} · ${a.author || ''} · ${ago(a.created_at)}${!a.battalion_id && can('announcement.general') ? html` · <button class="link" data-del="${a.id}">supprimer</button>` : ''}</p>${a.body ? html`<p>${nl2br(a.body)}</p>` : ''}</article>`) : empty('Aucune annonce.')}
+      <p class="muted small">${a.flash_until && a.flash_until > new Date().toISOString() ? html`<span class="pill accent">📣 Bandeau actif</span> ` : ''}${a.battalion || 'Annonce générale'} · ${a.author || ''} · ${ago(a.created_at)}${!a.battalion_id && can('announcement.general') ? html` · <button class="link" data-del="${a.id}">supprimer</button>` : ''}</p>${a.body ? html`<p>${nl2br(a.body)}</p>` : ''}${a.link ? html`<p><a class="btn small" href="${a.link}">${a.link.startsWith('#/appels/') ? 'Voir l\'appel et candidater →' : 'Ouvrir →'}</a></p>` : ''}</article>`) : empty('Aucune annonce.')}
   </section>`);
   const n = main.querySelector('#new');
   if (n) n.onclick = () => announceForm(null, () => announcements(main));

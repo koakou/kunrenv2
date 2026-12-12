@@ -7,12 +7,17 @@ import { scoutForm } from './courses.js';
 
 export async function mine(main) {
   if (!state.me) { const e = new Error('Connexion requise'); e.status = 401; throw e; }
-  const apps = await api('/applications');
+  const [apps, calls] = await Promise.all([api('/applications'), api('/calls').catch(() => [])]);
+  const callApps = calls.filter((c) => c.mine);
+  const CALL_ST = { envoyee: ['Envoyée', 'accent'], etude: ['À l\'étude', 'warn'], entretien: ['Entretien', 'warn'], retenue: ['Retenue', 'ok'], refusee: ['Non retenue', 'bad'], retiree: ['Retirée', ''] };
   mount(main, html`<section class="page">
     <header class="page-head"><div><h1>Mes candidatures</h1><p class="muted">Candidatures aux bataillons spécialisés et convocations du commandement.</p></div><a class="btn primary" href="#/bataillons">Voir les bataillons</a></header>
     ${apps.length ? html`<div class="stack">${apps.map((a) => html`<a class="card row between dossier-row" href="#/candidatures/${a.id}" style="--c:${a.color}">
       <span><b>${a.battalion}</b><br><small class="muted">${a.origin === 'convocation' ? 'Convocation' : 'Candidature'} · ${ago(a.created_at)}${a.status === 'test' && a.test_deadline ? ' · test avant le ' + fmtDate(a.test_deadline) : ''}${a.final_score != null ? ` · note ${a.final_score}/${a.max_score}` : ''}</small></span>${status(a.status)}</a>`)}</div>`
     : empty('Aucune candidature. Repère un bataillon spécialisé qui te correspond et candidate.')}
+    ${callApps.length ? html`<h2 class="mt-l">Appels des sections</h2><div class="stack">${callApps.map((c) => html`<a class="card row between dossier-row" href="#/appels/${c.id}">
+      <span><b>${c.section}</b><br><small class="muted">${c.title} · ${ago(c.mine.created_at)}</small></span>${pill(...(CALL_ST[c.mine.status] || [c.mine.status, '']))}</a>`)}</div>`
+    : calls.some((c) => c.open) ? html`<p class="muted mt-l">Des sections recrutent en ce moment : <a href="#/appels">voir les appels à candidatures</a>.</p>` : ''}
   </section>`);
 }
 

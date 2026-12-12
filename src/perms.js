@@ -27,6 +27,7 @@ const PERMS = {
   'battalion.admin': 'Créer, modifier, fermer et fusionner des bataillons',
   'squad.manage': 'Gérer toutes les escouades',
   'announcement.general': 'Publier des annonces générales',
+  'call.manage': 'Ouvrir des appels à candidatures pour une section du village',
   'user.notes': 'Lire et écrire les remarques du staff',
   'user.manage': 'Modifier les livrets et grades des ninjas',
   'badge.award': 'Remettre des distinctions',
@@ -46,7 +47,7 @@ const DEFAULT_ROLE_PERMS = {
   chef: [...BASE_NINJA, 'event.create', 'event.official', 'scouting.write', 'user.notes'],
   commandement: [...BASE_NINJA, 'event.create', 'event.official', 'attendance.manage', 'scouting.write', 'scouting.review',
     'battalion.manage_all', 'application.decide', 'test.grade', 'test.manage', 'operation.manage', 'squad.manage',
-    'announcement.general', 'user.notes', 'badge.award', 'audit.view', 'stats.view'],
+    'announcement.general', 'call.manage', 'user.notes', 'badge.award', 'audit.view', 'stats.view'],
   admin: Object.keys(PERMS),
 };
 
@@ -54,5 +55,7 @@ const DEFAULT_ROLE_PERMS = {
 // L'espace Diplomatie est volontairement séparé : aucun rôle de Kunren n'y a accès par défaut
 // (seuls les administrateurs, et les membres nommés dans ses pôles).
 const PERMS_V2 = {};
+// v1.6 : le commandement peut ouvrir des appels à candidatures
+const PERMS_V3 = { commandement: ['call.manage'] };
 
-module.exports = { ROLES, PERMS, DEFAULT_ROLE_PERMS, PERMS_V2 };
+module.exports = { ROLES, PERMS, DEFAULT_ROLE_PERMS, PERMS_V2, PERMS_V3 };

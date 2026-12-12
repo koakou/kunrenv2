@@ -1,5 +1,15 @@
 # Journal des versions
 
+## 1.6.0 – décembre 2026
+- **Appels à candidatures** (`#/appels`, menu « On recrute ») : une section du village (conseil, unité, pôle…) publie une annonce avec ses conditions (grade minimum, places, date limite, conditions libres) et ses questions.
+  - Les ninjas qui remplissent le grade sont prévenus (site, téléphone, Discord), avec un bandeau en haut du site et une annonce Discord au choix.
+  - Le ninja voit d'un coup d'œil s'il remplit les conditions, répond aux questions (brouillon gardé sur l'appareil pendant la rédaction), puis suit sa candidature : envoyée, à l'étude, entretien, décision. Il peut la modifier tant que les recruteurs ne l'ont pas prise en main, ou la retirer.
+  - Les recruteurs nommés sur l'appel lisent les réponses avec le livret du candidat, prennent des notes privées, proposent un entretien, retiennent ou non (motif obligatoire, transmis au candidat). Le menu signale les candidatures à lire.
+  - Confidentialité : seuls l'auteur de l'appel, ses recruteurs et les administrateurs lisent les candidatures. Les notes ne sont jamais montrées au candidat.
+  - Nouveau droit « Ouvrir des appels à candidatures » (commandement et administration par défaut, réglable dans Administration › Droits).
+- Accueil : bloc « Ils recrutent » dans « En ce moment au village ». Mes candidatures : section « Appels des sections ».
+- Une annonce peut renvoyer vers une page précise (le bandeau d'un appel ouvre l'appel).
+
 ## 1.5.0 – décembre 2026
 - **Casiers** : chacun a un espace de travail privé pour préparer sans rien publier.
   - Instruction (`#/casier`) : fiches de préparation de cours (public visé, objectifs, déroulé minuté par étapes, points clés, exercices, questions, matériel, notes personnelles), notes libres et listes de tâches. Modèles de départ (cours théorique, entraînement, mise en situation, évaluation), enregistrement automatique, barre d'avancement, partage avec l'instruction et bibliothèque des fiches partagées à copier.

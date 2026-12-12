@@ -545,3 +545,87 @@ test('annonce flash, notifications push et « en ce moment au village »', async
   const badges = require('../src/db').all('SELECT name, description FROM badges');
   assert.ok(!badges.some((b) => /Hokage|volonté/.test(b.name)) && !badges.some((b) => / XP$/.test(b.description || '')));
 });
+
+async function ninja(name, grade) {
+  const c = await register(name);
+  await c.patch('/me', { chakra: ['Katon'], path: 'Taijutsu' });
+  assert.equal((await c.post('/me/fiche/submit')).status, 200);
+  assert.equal((await admin.post(`/users/${c.id}/fiche`, { decision: 'valide', grade })).status, 200);
+  return c;
+}
+
+test('appels à candidatures : conditions, candidature privée, étude et décision par les recruteurs', async () => {
+  const konin = await ninja('candidate1', 'Konin');
+  const tkj = await ninja('candidate2', 'TKJ');
+  const genin = await ninja('candidate3', 'Genin confirmé');
+  const rec = await ninja('recruteur1', 'Jonin');
+  const link = (id) => `#/appels/${id}`;
+  // Seuls ceux qui en ont le droit ouvrent un appel
+  assert.equal((await konin.post('/calls', { section: 'Conseil', title: 'x', questions: 'Pourquoi vous ?' })).status, 403);
+  const body = {
+    section: 'Conseil stratégique militaire', title: 'Le Conseil stratégique militaire recrute', body: 'Places très limitées.', min_grade: 'Konin',
+    conditions: 'Être sérieux et impliqué\nActivité régulière', questions: 'Pourquoi vous ?\nProjet / Idées', places: 1, recruiter_ids: [rec.id],
+  };
+  assert.equal((await admin.post('/calls', { ...body, min_grade: 'Inconnu' })).status, 400);
+  assert.equal((await admin.post('/calls', { ...body, questions: ' \n ' })).status, 400);
+  const draft = await admin.post('/calls', body);
+  assert.equal(draft.status, 201);
+  const id = draft.data.id;
+  // Un brouillon n'est visible que de ceux qui le préparent
+  assert.equal((await konin.get(`/calls/${id}`)).status, 404);
+  assert.ok(!(await konin.get('/calls')).data.some((c) => c.id === id));
+  assert.equal((await rec.get(`/calls/${id}`)).data.can_review, true);
+  assert.ok((await rec.get('/notifications')).data.some((n) => n.link === link(id)), 'le recruteur est prévenu');
+  // Publication avec bandeau : seuls les ninjas qui ont le grade sont prévenus
+  assert.equal((await admin.patch(`/calls/${id}`, { status: 'ouvert', flash_hours: 24 })).status, 200);
+  assert.equal((await konin.get('/meta')).data.flash.link, link(id));
+  assert.ok((await konin.get('/notifications')).data.some((n) => n.link === link(id)));
+  assert.ok(!(await genin.get('/notifications')).data.some((n) => n.link === link(id)));
+  assert.ok((await konin.get('/village/now')).data.calls.some((c) => c.id === id));
+  // Conditions
+  const g = (await genin.get(`/calls/${id}`)).data;
+  assert.equal(g.eligibility.ok, false);
+  assert.ok(g.eligibility.reasons.some((r) => r.includes('Konin')));
+  assert.equal((await genin.post(`/calls/${id}/apply`, { answers: ['a', 'b'] })).status, 403);
+  assert.equal((await rec.post(`/calls/${id}/apply`, { answers: ['a', 'b'] })).status, 403, 'un recruteur ne candidate pas');
+  assert.equal((await konin.post(`/calls/${id}/apply`, { answers: ['Parce que', ''] })).status, 400, 'toutes les questions sont obligatoires');
+  assert.equal((await konin.post(`/calls/${id}/apply`, { answers: ['Parce que', 'La Kunren'] })).status, 201);
+  assert.equal((await tkj.post(`/calls/${id}/apply`, { answers: ['Expérience', 'Idées'] })).status, 201);
+  assert.ok((await rec.get('/notifications')).data.some((n) => n.title.includes('CANDIDATE1')));
+  // Modifiable tant que les recruteurs ne l'ont pas prise en main
+  assert.equal((await konin.post(`/calls/${id}/apply`, { answers: ['Parce que, version 2', 'La Kunren'] })).status, 200);
+  // Confidentialité : un candidat ne voit que sa propre candidature
+  const k = (await konin.get(`/calls/${id}`)).data;
+  assert.equal(k.applications, undefined); assert.equal(k.counts, undefined);
+  assert.deepEqual(k.mine.answers, ['Parce que, version 2', 'La Kunren']);
+  // Étude par le recruteur
+  const view = (await rec.get(`/calls/${id}`)).data;
+  assert.equal(view.applications.length, 2); assert.equal(view.counts.nouvelles, 2);
+  assert.equal((await rec.get('/meta')).data.me.calls, 2, 'le menu signale les candidatures à lire');
+  assert.equal((await konin.get('/meta')).data.me.calls, 0);
+  const appK = view.applications.find((a) => a.user_id === konin.id);
+  const appT = view.applications.find((a) => a.user_id === tkj.id);
+  assert.equal(appK.grade, 'Konin');
+  assert.equal((await konin.patch(`/calls/${id}/applications/${appK.id}`, { status: 'retenue' })).status, 403);
+  assert.equal((await rec.patch(`/calls/${id}/applications/${appK.id}`, { notes: 'Très bon projet', status: 'entretien', message: 'Samedi 21 h, salle du Conseil' })).status, 200);
+  const k2 = (await konin.get(`/calls/${id}`)).data;
+  assert.equal(k2.mine.status, 'entretien'); assert.equal(k2.mine.message, 'Samedi 21 h, salle du Conseil');
+  assert.ok(!JSON.stringify(k2).includes('Très bon projet'), 'les notes restent entre recruteurs');
+  assert.ok((await konin.get('/notifications')).data.some((n) => n.title.includes('entretien')));
+  assert.equal((await konin.post(`/calls/${id}/apply`, { answers: ['x', 'y'] })).status, 400, 'plus modifiable une fois prise en main');
+  // Décision : motif obligatoire pour ne pas retenir, places limitées
+  assert.equal((await rec.patch(`/calls/${id}/applications/${appT.id}`, { status: 'refusee' })).status, 400);
+  assert.equal((await rec.patch(`/calls/${id}/applications/${appK.id}`, { status: 'retenue' })).status, 200);
+  assert.equal((await rec.patch(`/calls/${id}/applications/${appT.id}`, { status: 'retenue' })).status, 400, 'une seule place');
+  assert.equal((await rec.patch(`/calls/${id}/applications/${appT.id}`, { status: 'refusee', message: 'Le Conseil est complet pour cette session' })).status, 200);
+  assert.equal((await tkj.get(`/calls/${id}`)).data.mine.message, 'Le Conseil est complet pour cette session');
+  // Appel plein puis clos
+  const late = await ninja('candidate4', 'Jonin');
+  assert.ok((await late.get(`/calls/${id}`)).data.eligibility.reasons.includes('Toutes les places sont pourvues'));
+  assert.equal((await admin.patch(`/calls/${id}`, { status: 'clos' })).status, 200);
+  assert.equal((await admin.patch(`/calls/${id}`, { status: 'brouillon' })).status, 400);
+  assert.ok(!(await konin.get('/village/now')).data.calls.some((c) => c.id === id));
+  assert.ok((await konin.get('/calls')).data.some((c) => c.id === id && !c.open), 'un appel clos reste consultable');
+  const { all } = require('../src/db');
+  assert.ok(all("SELECT action FROM audit WHERE action IN ('appel publié', 'candidature retenue', 'candidature non retenue')").length >= 3);
+});
