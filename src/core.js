@@ -20,20 +20,32 @@ function checkPassword(pw, stored) {
 const SESSION_DAYS = 30;
 function createSession(userId) {
   const token = crypto.randomBytes(32).toString('hex');
-  run('INSERT INTO sessions(token, user_id, expires_at) VALUES (?,?,?)', token, userId, Date.now() + SESSION_DAYS * 864e5);
+  run(
+    'INSERT INTO sessions(token, user_id, expires_at) VALUES (?,?,?)',
+    token,
+    userId,
+    Date.now() + SESSION_DAYS * 864e5,
+  );
   run("UPDATE users SET last_login = datetime('now') WHERE id = ?", userId);
   return token;
 }
-function destroySession(token) { run('DELETE FROM sessions WHERE token = ?', token); }
+function destroySession(token) {
+  run('DELETE FROM sessions WHERE token = ?', token);
+}
 function sessionUser(token) {
   if (!token) return null;
   const s = get('SELECT user_id, expires_at FROM sessions WHERE token = ?', token);
-  if (!s || s.expires_at < Date.now()) { if (s) destroySession(token); return null; }
+  if (!s || s.expires_at < Date.now()) {
+    if (s) destroySession(token);
+    return null;
+  }
   return loadUser(s.user_id);
 }
 
 // ── Utilisateur + droits ───────────────────────────────────────────────────
-function rolesOf(userId) { return all('SELECT role FROM user_roles WHERE user_id = ?', userId).map((r) => r.role); }
+function rolesOf(userId) {
+  return all('SELECT role FROM user_roles WHERE user_id = ?', userId).map((r) => r.role);
+}
 function permsOfRoles(roles) {
   if (roles.includes('admin')) return Object.keys(PERMS);
   if (!roles.length) return [];
@@ -49,37 +61,78 @@ function loadUser(id) {
   u.specialties = parse(u.specialties, []);
   u.ledBattalions = all("SELECT id FROM battalions WHERE chief_id = ? AND status = 'actif'", id).map((b) => b.id);
   u.battalions = activeBattalions(id).map((b) => b.id);
-  u.poles = all('SELECT p.id, p.key, p.space, p.name, m.rank FROM pole_members m JOIN poles p ON p.id = m.pole_id WHERE m.user_id = ? ORDER BY p.position', id);
+  u.poles = all(
+    'SELECT p.id, p.key, p.space, p.name, m.rank FROM pole_members m JOIN poles p ON p.id = m.pole_id WHERE m.user_id = ? ORDER BY p.position',
+    id,
+  );
   delete u.password_hash;
   return u;
 }
-function parse(s, d) { try { return JSON.parse(s); } catch { return d; } }
-function can(user, perm) { return !!user && user.status === 'actif' && (user.roles.includes('admin') || user.perms.includes(perm)); }
-function isNinja(user) { return !!user && user.roles.length > 0; }
+function parse(s, d) {
+  try {
+    return JSON.parse(s);
+  } catch {
+    return d;
+  }
+}
+function can(user, perm) {
+  return !!user && user.status === 'actif' && (user.roles.includes('admin') || user.perms.includes(perm));
+}
+function isNinja(user) {
+  return !!user && user.roles.length > 0;
+}
 function canManageBattalion(user, battalionId) {
   return can(user, 'battalion.manage_all') || (!!user && user.ledBattalions.includes(Number(battalionId)));
 }
 function publicUser(u) {
   if (!u) return null;
   const clan = u.clan_id ? get('SELECT name FROM clans WHERE id = ?', u.clan_id) : null;
-  return { id: u.id, display_name: u.display_name, char_name: u.char_name, avatar: u.avatar, grade: u.grade, clan: clan && clan.name, xp: u.xp };
+  return {
+    id: u.id,
+    display_name: u.display_name,
+    char_name: u.char_name,
+    avatar: u.avatar,
+    grade: u.grade,
+    clan: clan && clan.name,
+    xp: u.xp,
+  };
 }
 
 // ── Journal ────────────────────────────────────────────────────────────────
 function audit(actor, action, target, details) {
-  run('INSERT INTO audit(actor_id, actor_name, action, target, details) VALUES (?,?,?,?,?)',
-    actor ? actor.id : null, actor ? (actor.char_name || actor.display_name) : 'système', action, target || null,
-    details == null ? null : typeof details === 'string' ? details : JSON.stringify(details));
+  run(
+    'INSERT INTO audit(actor_id, actor_name, action, target, details) VALUES (?,?,?,?,?)',
+    actor ? actor.id : null,
+    actor ? actor.char_name || actor.display_name : 'système',
+    action,
+    target || null,
+    details == null ? null : typeof details === 'string' ? details : JSON.stringify(details),
+  );
 }
 
 // ── Notifications (site + Discord) ─────────────────────────────────────────
 function notify(userIds, title, body, link) {
   const ids = [...new Set([].concat(userIds).filter(Boolean))];
-  for (const id of ids) run('INSERT INTO notifications(user_id, title, body, link) VALUES (?,?,?,?)', id, title, body || null, link || null);
+  for (const id of ids)
+    run(
+      'INSERT INTO notifications(user_id, title, body, link) VALUES (?,?,?,?)',
+      id,
+      title,
+      body || null,
+      link || null,
+    );
   // Copie en message privé Discord si le bot est connecté et l'option active (sans effet sinon)
-  try { require('./discord/bot').notifyDM(ids, title, body, link); } catch { /* le site continue sans Discord */ }
+  try {
+    require('./discord/bot').notifyDM(ids, title, body, link);
+  } catch {
+    /* le site continue sans Discord */
+  }
   // Notification push sur les appareils où le joueur l'a activée
-  try { require('./push').send(ids, { title, body, link }); } catch { /* le site continue sans push */ }
+  try {
+    require('./push').send(ids, { title, body, link });
+  } catch {
+    /* le site continue sans push */
+  }
   return ids.length;
 }
 async function discord(content, embed) {
@@ -87,51 +140,99 @@ async function discord(content, embed) {
   if (!url || process.env.NODE_ENV === 'test') return false;
   try {
     const r = await fetch(url, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ content: content || undefined, embeds: embed ? [{ color: 0x0a3f30, ...embed }] : undefined }),
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        content: content || undefined,
+        embeds: embed ? [{ color: 0x0a3f30, ...embed }] : undefined,
+      }),
     });
     return r.ok;
-  } catch { return false; }
+  } catch {
+    return false;
+  }
 }
 function battalionMembers(battalionId) {
-  return all('SELECT DISTINCT user_id FROM assignments WHERE battalion_id = ? AND end_at IS NULL', battalionId).map((r) => r.user_id);
+  return all('SELECT DISTINCT user_id FROM assignments WHERE battalion_id = ? AND end_at IS NULL', battalionId).map(
+    (r) => r.user_id,
+  );
 }
 
 // ── Affectations ───────────────────────────────────────────────────────────
 function activeBattalions(userId) {
-  return all(`SELECT b.*, a.id AS assignment_id, a.start_at FROM assignments a JOIN battalions b ON b.id = a.battalion_id
-              WHERE a.user_id = ? AND a.end_at IS NULL ORDER BY b.kind, b.name`, userId);
+  return all(
+    `SELECT b.*, a.id AS assignment_id, a.start_at FROM assignments a JOIN battalions b ON b.id = a.battalion_id
+              WHERE a.user_id = ? AND a.end_at IS NULL ORDER BY b.kind, b.name`,
+    userId,
+  );
 }
-function memberCount(battalionId) { return get('SELECT COUNT(*) AS n FROM assignments WHERE battalion_id = ? AND end_at IS NULL', battalionId).n; }
+function memberCount(battalionId) {
+  return get('SELECT COUNT(*) AS n FROM assignments WHERE battalion_id = ? AND end_at IS NULL', battalionId).n;
+}
 
-class HttpError extends Error { constructor(status, message) { super(message); this.status = status; } }
+class HttpError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
 
 /** Affecte un ninja. Règles : un seul bataillon de base actif, plafond spécialisés, effectif max (dérogation possible). */
 function assign(userId, battalionId, actor, { reason, force = false } = {}) {
   const b = get('SELECT * FROM battalions WHERE id = ?', battalionId);
   if (!b) throw new HttpError(404, 'Bataillon introuvable');
   if (b.status !== 'actif') throw new HttpError(400, 'Ce bataillon est fermé');
-  if (get('SELECT 1 AS x FROM assignments WHERE user_id = ? AND battalion_id = ? AND end_at IS NULL', userId, battalionId)) throw new HttpError(409, 'Déjà membre de ce bataillon');
-  if (b.max_members && memberCount(b.id) >= b.max_members && !force) throw new HttpError(409, `Effectif maximum atteint (${b.max_members})`);
+  if (
+    get('SELECT 1 AS x FROM assignments WHERE user_id = ? AND battalion_id = ? AND end_at IS NULL', userId, battalionId)
+  )
+    throw new HttpError(409, 'Déjà membre de ce bataillon');
+  if (b.max_members && memberCount(b.id) >= b.max_members && !force)
+    throw new HttpError(409, `Effectif maximum atteint (${b.max_members})`);
   if (b.kind === 'base') {
-    const cur = get(`SELECT a.id, b.name FROM assignments a JOIN battalions b ON b.id = a.battalion_id
-                     WHERE a.user_id = ? AND a.end_at IS NULL AND b.kind = 'base'`, userId);
-    if (cur) run("UPDATE assignments SET end_at = datetime('now'), end_reason = ? WHERE id = ?", 'Mutation vers ' + b.name, cur.id);
+    const cur = get(
+      `SELECT a.id, b.name FROM assignments a JOIN battalions b ON b.id = a.battalion_id
+                     WHERE a.user_id = ? AND a.end_at IS NULL AND b.kind = 'base'`,
+      userId,
+    );
+    if (cur)
+      run(
+        "UPDATE assignments SET end_at = datetime('now'), end_reason = ? WHERE id = ?",
+        'Mutation vers ' + b.name,
+        cur.id,
+      );
   } else if (!force) {
     const max = Number(getSetting('maxSpecialPerNinja')) || 0;
-    const n = get(`SELECT COUNT(*) AS n FROM assignments a JOIN battalions b ON b.id = a.battalion_id
-                   WHERE a.user_id = ? AND a.end_at IS NULL AND b.kind = 'special'`, userId).n;
+    const n = get(
+      `SELECT COUNT(*) AS n FROM assignments a JOIN battalions b ON b.id = a.battalion_id
+                   WHERE a.user_id = ? AND a.end_at IS NULL AND b.kind = 'special'`,
+      userId,
+    ).n;
     if (max && n >= max) throw new HttpError(409, `Limite de ${max} bataillon(s) spécialisé(s) atteinte`);
   }
-  run('INSERT INTO assignments(user_id, battalion_id, author_id, reason) VALUES (?,?,?,?)', userId, b.id, actor ? actor.id : null, reason || null);
+  run(
+    'INSERT INTO assignments(user_id, battalion_id, author_id, reason) VALUES (?,?,?,?)',
+    userId,
+    b.id,
+    actor ? actor.id : null,
+    reason || null,
+  );
   const u = get('SELECT display_name, char_name FROM users WHERE id = ?', userId);
   audit(actor, 'affectation', `${u.char_name || u.display_name} → ${b.name}`, reason);
-  notify(userId, `Affectation : ${b.name}`, reason || 'Tu as été affecté à un nouveau bataillon.', `#/bataillons/${b.id}`);
+  notify(
+    userId,
+    `Affectation : ${b.name}`,
+    reason || 'Tu as été affecté à un nouveau bataillon.',
+    `#/bataillons/${b.id}`,
+  );
   return b;
 }
 function unassign(userId, battalionId, actor, reason) {
-  const a = get('SELECT id FROM assignments WHERE user_id = ? AND battalion_id = ? AND end_at IS NULL', userId, battalionId);
-  if (!a) throw new HttpError(404, 'Pas d\'affectation active');
+  const a = get(
+    'SELECT id FROM assignments WHERE user_id = ? AND battalion_id = ? AND end_at IS NULL',
+    userId,
+    battalionId,
+  );
+  if (!a) throw new HttpError(404, "Pas d'affectation active");
   run("UPDATE assignments SET end_at = datetime('now'), end_reason = ? WHERE id = ?", reason || null, a.id);
   const b = get('SELECT name FROM battalions WHERE id = ?', battalionId);
   const u = get('SELECT display_name, char_name FROM users WHERE id = ?', userId);
@@ -141,8 +242,15 @@ function unassign(userId, battalionId, actor, reason) {
 /** Affectation automatique au bataillon de base le moins rempli. */
 function autoAssignBase(userId, actor) {
   if (getSetting('autoAssignRule') === 'manuel') return null;
-  if (get(`SELECT 1 AS x FROM assignments a JOIN battalions b ON b.id = a.battalion_id WHERE a.user_id = ? AND a.end_at IS NULL AND b.kind = 'base'`, userId)) return null;
-  const b = get(`SELECT b.id, b.max_members, (SELECT COUNT(*) FROM assignments a WHERE a.battalion_id = b.id AND a.end_at IS NULL) AS n
+  if (
+    get(
+      `SELECT 1 AS x FROM assignments a JOIN battalions b ON b.id = a.battalion_id WHERE a.user_id = ? AND a.end_at IS NULL AND b.kind = 'base'`,
+      userId,
+    )
+  )
+    return null;
+  const b =
+    get(`SELECT b.id, b.max_members, (SELECT COUNT(*) FROM assignments a WHERE a.battalion_id = b.id AND a.end_at IS NULL) AS n
                  FROM battalions b WHERE b.kind = 'base' AND b.status = 'actif'
                  AND (b.max_members IS NULL OR (SELECT COUNT(*) FROM assignments a WHERE a.battalion_id = b.id AND a.end_at IS NULL) < b.max_members)
                  ORDER BY n ASC, b.id ASC LIMIT 1`);
@@ -158,14 +266,15 @@ function promoteToNinja(userId, actor, reason) {
     const u = get('SELECT grade FROM users WHERE id = ?', userId);
     if (!u.grade && grades.length > 1) run('UPDATE users SET grade = ? WHERE id = ?', grades[1], userId);
     audit(actor, 'accès ninja', `#${userId}`, reason);
-    notify(userId, 'Bienvenue dans l\'armée', 'Ton livret est validé : te voilà ninja du village.', '#/fiche');
+    notify(userId, "Bienvenue dans l'armée", 'Ton livret est validé : te voilà ninja du village.', '#/fiche');
   }
   return autoAssignBase(userId, actor);
 }
 
 /** Règle Zenkai : une seule nature de chakra, sauf à partir du grade réglé (TKJ par défaut). */
 function maxNatures(grade) {
-  const g = getSetting('grades'); const min = getSetting('secondNatureMinGrade');
+  const g = getSetting('grades');
+  const min = getSetting('secondNatureMinGrade');
   return min && g.indexOf(grade) >= g.indexOf(min) && g.indexOf(min) >= 0 ? 2 : 1;
 }
 
@@ -180,10 +289,16 @@ function checkBadges(userId) {
   const stats = {
     presences: get("SELECT COUNT(*) AS n FROM registrations WHERE user_id = ? AND presence = 'present'", userId).n,
     xp: get('SELECT xp FROM users WHERE id = ?', userId).xp,
-    operations: get("SELECT COUNT(*) AS n FROM operation_members m JOIN operations o ON o.id = m.operation_id WHERE m.user_id = ? AND m.response = 'present' AND o.status = 'terminee'", userId).n,
+    operations: get(
+      "SELECT COUNT(*) AS n FROM operation_members m JOIN operations o ON o.id = m.operation_id WHERE m.user_id = ? AND m.response = 'present' AND o.status = 'terminee'",
+      userId,
+    ).n,
   };
   for (const b of all('SELECT * FROM badges WHERE rule_type IS NOT NULL')) {
-    if (stats[b.rule_type] >= b.rule_value && !get('SELECT 1 AS x FROM user_badges WHERE user_id = ? AND badge_id = ?', userId, b.id)) {
+    if (
+      stats[b.rule_type] >= b.rule_value &&
+      !get('SELECT 1 AS x FROM user_badges WHERE user_id = ? AND badge_id = ?', userId, b.id)
+    ) {
       run('INSERT INTO user_badges(user_id, badge_id, reason) VALUES (?,?,?)', userId, b.id, 'Automatique');
       notify(userId, `Distinction obtenue : ${b.icon} ${b.name}`, b.description, '#/fiche');
     }
@@ -194,12 +309,17 @@ function checkBadges(userId) {
 function eligibility(user, b) {
   const reasons = [];
   if (!isNinja(user)) reasons.push('Il faut un accès ninja');
-  if (b.kind !== 'special') reasons.push('On ne candidate qu\'aux bataillons spécialisés');
+  if (b.kind !== 'special') reasons.push("On ne candidate qu'aux bataillons spécialisés");
   if (b.status !== 'actif') reasons.push('Bataillon fermé');
   const grades = getSetting('grades');
-  if (b.req_grade && grades.indexOf(user.grade) < grades.indexOf(b.req_grade)) reasons.push(`Grade minimum : ${b.req_grade}`);
-  if (b.req_chakra && !(user.chakra || []).includes(b.req_chakra)) reasons.push(`Nature de chakra requise : ${b.req_chakra}`);
-  if (b.req_course_id && !get('SELECT 1 AS x FROM course_completions WHERE user_id = ? AND course_id = ?', user.id, b.req_course_id)) {
+  if (b.req_grade && grades.indexOf(user.grade) < grades.indexOf(b.req_grade))
+    reasons.push(`Grade minimum : ${b.req_grade}`);
+  if (b.req_chakra && !(user.chakra || []).includes(b.req_chakra))
+    reasons.push(`Nature de chakra requise : ${b.req_chakra}`);
+  if (
+    b.req_course_id &&
+    !get('SELECT 1 AS x FROM course_completions WHERE user_id = ? AND course_id = ?', user.id, b.req_course_id)
+  ) {
     const c = get('SELECT title FROM courses WHERE id = ?', b.req_course_id);
     reasons.push(`Cours à valider : ${c ? c.title : '?'}`);
   }
@@ -208,7 +328,31 @@ function eligibility(user, b) {
 }
 
 module.exports = {
-  hashPassword, checkPassword, createSession, destroySession, sessionUser, loadUser, rolesOf, can, isNinja,
-  canManageBattalion, publicUser, audit, notify, discord, battalionMembers, activeBattalions, memberCount,
-  assign, unassign, autoAssignBase, promoteToNinja, maxNatures, addXp, checkBadges, eligibility, HttpError, parse,
+  hashPassword,
+  checkPassword,
+  createSession,
+  destroySession,
+  sessionUser,
+  loadUser,
+  rolesOf,
+  can,
+  isNinja,
+  canManageBattalion,
+  publicUser,
+  audit,
+  notify,
+  discord,
+  battalionMembers,
+  activeBattalions,
+  memberCount,
+  assign,
+  unassign,
+  autoAssignBase,
+  promoteToNinja,
+  maxNatures,
+  addXp,
+  checkBadges,
+  eligibility,
+  HttpError,
+  parse,
 };
