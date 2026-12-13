@@ -492,6 +492,7 @@ async function reglages(box) {
       <label class="check"><input type="checkbox" name="autoSendTest" ${s.autoSendTest ? raw('checked') : ''}><span>Envoyer l'examen écrit dès qu'un ninja candidate</span></label></section>
     <section class="card mt"><h2>Points de mérite et rappels</h2><div class="grid-3">
       <label class="field"><span>Points gagnés par présence</span><input type="number" name="xpPerPresence" data-num min="0" value="${s.xpPerPresence}"></label>
+      <label class="field"><span>Points gagnés par capture</span><input type="number" name="captureXp" data-num min="0" value="${s.captureXp ?? 10}"></label>
       <label class="field"><span>Points en plus selon la note (ex : S=15, SS=25)</span><input id="bonus" value="${Object.entries(
         s.xpBonusByNote || {},
       )

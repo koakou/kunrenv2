@@ -16,7 +16,7 @@ router.get(
 );
 const LISTS = ['grades', 'chakraNatures', 'specialties', 'evalScale', 'paths'];
 const BOOLS = ['allowSelfRegister', 'maintenance', 'chefsDecide', 'autoSendTest'];
-const NUMS = ['xpPerPresence', 'maxSpecialPerNinja', 'reminderMinutes'];
+const NUMS = ['xpPerPresence', 'captureXp', 'maxSpecialPerNinja', 'reminderMinutes'];
 const TEXTS = [
   'siteName',
   'siteKanji',

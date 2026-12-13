@@ -28,6 +28,7 @@ import {
   opLabel,
   opBadge,
 } from '../lib.js';
+import { captureForm } from './activity.js';
 
 export async function list(main) {
   const ops = await api('/operations');
@@ -122,7 +123,9 @@ export async function detail(main, { id }) {
           manage
             ? html`<button class="btn ghost small" id="edit">Modifier</button>
           ${o.status === 'planifiee' ? html`<button class="btn primary small" data-status="en_cours">Lancer</button>` : ''}
-          ${open ? html`<button class="btn small" data-status="terminee">Terminer</button><button class="btn danger small" data-status="annulee">Annuler</button>` : ''}`
+          ${open ? html`<button class="btn small" data-status="terminee">Terminer</button><button class="btn danger small" data-status="annulee">Annuler</button>` : ''}
+          ${can('capture.record') ? html`<button class="btn small" id="captures">Enregistrer des captures</button>` : ''}
+          <button class="btn ghost small" id="delete-op" title="Supprimer définitivement (opération déclarée par erreur)">Supprimer</button>`
             : ''
         }
       </div></header>
@@ -179,6 +182,27 @@ export async function detail(main, { id }) {
   });
   if (!manage) return;
   main.querySelector('#edit').onclick = () => opForm(o, reload);
+  const cap = main.querySelector('#captures');
+  if (cap) cap.onclick = () => captureForm({ operation: o.id });
+  const del = main.querySelector('#delete-op');
+  if (del)
+    del.onclick = async () => {
+      const name = await confirmBox(
+        `Supprimer définitivement l'opération « ${o.name} » ? Retape son nom pour confirmer.`,
+        {
+          danger: true,
+          ok: 'Supprimer',
+          input: "Nom de l'opération",
+        },
+      );
+      if (name === false) return;
+      await api(`/operations/${o.id}`, { method: 'DELETE', body: { confirm: name.trim() } })
+        .then(() => {
+          toast('Opération supprimée');
+          location.hash = '#/operations';
+        })
+        .catch(fail);
+    };
   on(main, 'click', '[data-status]', async (e, b) => {
     const labels = {
       en_cours: "Lancer l'opération ?",

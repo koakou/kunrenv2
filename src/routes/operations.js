@@ -315,5 +315,19 @@ router.post(
   }),
 );
 
+// Supprimer définitivement une opération déclarée par erreur (retape son nom pour confirmer).
+router.delete(
+  '/operations/:id',
+  needPerm('operation.manage'),
+  h((req, res) => {
+    const o = get('SELECT * FROM operations WHERE id = ?', Number(req.params.id));
+    if (!o) throw new HttpError(404, 'Opération introuvable');
+    if (str(req.body.confirm) !== o.name) throw new HttpError(400, "Retape le nom exact de l'opération pour confirmer");
+    run('DELETE FROM operations WHERE id = ?', o.id);
+    core.audit(req.user, 'opération supprimée', o.name);
+    res.json({ ok: true });
+  }),
+);
+
 module.exports = router;
 module.exports.mobilize = mobilize;

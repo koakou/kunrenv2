@@ -51,6 +51,9 @@ module.exports = {
     { key: 'formation', label: 'Formation' },
     { key: 'maitrise', label: 'Maîtrise' },
     { key: 'tactique', label: 'Tactique et stratégie' },
+    { key: 'instruction_militaire', label: 'Instruction militaire' },
+    { key: 'reconnaissance', label: 'Reconnaissance' },
+    { key: 'capture_drapeau', label: 'Capture de drapeau' },
   ],
   // Niveaux des cours, du plus simple au plus exigeant
   courseLevels: ['Initiation', 'Intermédiaire', 'Avancé', 'Maîtrise'],
@@ -458,6 +461,34 @@ module.exports = {
       icon: '募',
       color: '#1e8449',
       description: 'Accueil et sélection des futurs diplomates.',
+    },
+  ],
+  // Espace Militaire : même fonctionnement que la Diplomatie (pôles, membres, fil, documents, salon),
+  // relié aux opérations, aux escouades et aux cours militaires de Kunren.
+  militaryPoles: [
+    {
+      key: 'instruction-militaire',
+      space: 'militaire',
+      name: 'Instruction militaire',
+      icon: 'teacher',
+      color: '#c0392b',
+      description: 'Former les ninjas au combat en groupe : discipline, formations, entraînements et évaluations.',
+    },
+    {
+      key: 'reconnaissance',
+      space: 'militaire',
+      name: 'Reconnaissance',
+      icon: 'spyglass',
+      color: '#16a085',
+      description: 'Repérer, cartographier et renseigner le commandement avant et pendant les opérations.',
+    },
+    {
+      key: 'militaire',
+      space: 'militaire',
+      name: 'Opérations militaires',
+      icon: 'crossed-swords',
+      color: '#7f8c8d',
+      description: 'Préparer les opérations, les captures de drapeau et les manœuvres avec les bataillons et les escouades.',
     },
   ],
   // Villages suivis par la diplomatie : statut neutre au départ, dirigeants et notes à remplir sur le site.

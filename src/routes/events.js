@@ -104,7 +104,14 @@ router.delete(
   h((req, res) => {
     const c = get('SELECT * FROM courses WHERE id = ?', Number(req.params.id));
     if (!c) throw new HttpError(404, 'Cours introuvable');
-    if (!canEditCourse(req.user, c)) throw new HttpError(403, "Seul l'auteur ou le staff peut le supprimer");
+    // Supprimer un cours efface aussi qui l'a validé : réservé à son auteur et aux administrateurs.
+    if (c.created_by !== req.user.id && !core.can(req.user, 'admin.site'))
+      throw new HttpError(403, "Seul l'auteur du cours ou un administrateur peut le supprimer");
+    if (get('SELECT 1 AS x FROM course_completions WHERE course_id = ?', c.id) && !core.can(req.user, 'admin.site')) {
+      run('UPDATE courses SET active = 0 WHERE id = ?', c.id);
+      core.audit(req.user, 'cours archivé', c.title);
+      return res.json({ ok: true, archived: true });
+    }
     tx(() => {
       run(
         "UPDATE events SET status = 'annule' WHERE course_id = ? AND status = 'prevu' AND starts_at > ?",
@@ -325,6 +332,24 @@ function loadManaged(req) {
   if (!canManageEvent(req.user, e)) throw new HttpError(403, 'Droits insuffisants');
   return e;
 }
+
+// Supprimer définitivement une séance créée par erreur (inscriptions et présences comprises).
+router.delete(
+  '/events/:id',
+  needAuth,
+  h((req, res) => {
+    const e = loadManaged(req);
+    // Une séance déjà validée (présences, points de mérite) fait partie de l'historique : on l'annule, on ne l'efface pas.
+    if (
+      get('SELECT 1 AS x FROM registrations WHERE event_id = ? AND validated = 1', e.id) &&
+      !core.can(req.user, 'admin.site')
+    )
+      throw new HttpError(403, 'Séance déjà validée : seul un administrateur peut la supprimer. Annule-la plutôt.');
+    run('DELETE FROM events WHERE id = ?', e.id);
+    core.audit(req.user, 'séance supprimée', e.title);
+    res.json({ ok: true });
+  }),
+);
 
 router.patch(
   '/events/:id',

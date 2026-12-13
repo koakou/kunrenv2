@@ -17,6 +17,7 @@ import * as locker from './pages/locker.js';
 import * as calls from './pages/calls.js';
 import * as council from './pages/council.js';
 import { listenPush, disablePush } from './push.js';
+import * as activity from './pages/activity.js';
 import { reveal, checkMilestones } from './fx.js';
 import { initPalette } from './palette.js';
 
@@ -48,6 +49,7 @@ const ROUTES = [
   ['escouades', squads.list],
   ['escouades/:id', squads.detail],
   ['classement', misc.leaderboard],
+  ['implication', activity.involvement],
   ['notifications', misc.notifications],
   ['annonces', misc.announcements],
   ['diplomatie', dip.overview],
@@ -57,6 +59,8 @@ const ROUTES = [
   ['diplomatie/pouvoirs', dip.powers],
   ['diplomatie/casier', locker.dipBoard],
   ['diplomatie/casier/:id', locker.item],
+  ['militaire', dip.overview],
+  ['militaire/poles/:key', dip.pole],
   ['messages', msg.inbox],
   ['messages/:id', msg.conversation],
   ['conseil', council.overview],
@@ -114,6 +118,8 @@ function navGroups() {
     g.push({ title: 'Mon espace', items: mine });
     const spaces = [];
     if (me.council) spaces.push({ href: '#/conseil', icon: '策', label: 'Conseil stratégique', key: 'conseil' });
+    if ((me.spaces || []).includes('militaire'))
+      spaces.push({ href: '#/militaire', icon: 'crossed-swords', label: 'Espace militaire', key: 'militaire' });
     if ((me.spaces || []).includes('diplomatie'))
       spaces.push({ href: '#/diplomatie', icon: '和', label: 'Diplomatie', key: 'diplomatie' });
     if (spaces.length) g.push({ title: 'Espaces', items: spaces });
@@ -128,6 +134,8 @@ function navGroups() {
       staff.push({ href: '#/reperage', icon: '眼', label: 'Parchemin de repérage', key: 'reperage' });
     if (can('application.decide') || can('test.grade') || leads().length || me.roles.includes('instructeur'))
       staff.push({ href: '#/recrutement', icon: '判', label: 'Recrutement', key: 'recrutement' });
+    if (can('involvement.view'))
+      staff.push({ href: '#/implication', icon: 'checklist', label: 'Implication', key: 'implication' });
     if (can('test.manage') || leads().length)
       staff.push({ href: '#/tests', icon: '試', label: 'Examens écrits', key: 'tests' });
     if (staff.length) g.push({ title: 'Encadrement', items: staff });
@@ -151,11 +159,99 @@ function navGroups() {
   return g;
 }
 
-// ── Menu de l'espace Diplomatie (sous-site séparé) ──────────────────────
-function spaceGroups() {
+// ── Espaces séparés (Conseil stratégique, Espace militaire, Diplomatie) ──
+// Chaque espace a son propre menu, ses couleurs et un lien « Retour à Kunren ».
+const SPACE_BRAND = {
+  conseil: { href: '#/conseil', seal: '策', name: 'CONSEIL STRATÉGIQUE' },
+  militaire: { href: '#/militaire', seal: '戦', name: 'ESPACE MILITAIRE' },
+  diplomatie: { href: '#/diplomatie', seal: '和', name: 'DIPLOMATIE' },
+};
+/** Espace demandé par l'adresse ('' = Kunren). */
+function spaceOf() {
+  const first = location.hash.replace(/^#\/?/, '').split(/[/?]/)[0];
+  return SPACE_BRAND[first] ? first : '';
+}
+/** Espace réellement affiché : il faut y avoir accès (sinon la page affiche l'erreur dans le cadre de Kunren). */
+function activeSpace() {
+  const sp = spaceOf();
+  if (!sp || !state.me) return '';
+  if (sp === 'conseil') return state.me.council ? sp : '';
+  return state.dip && state.dip.space === sp ? sp : '';
+}
+const inSpace = () => spaceOf() === 'diplomatie' || spaceOf() === 'militaire';
+const BACK = { title: null, items: [{ href: '#/', icon: '←', label: 'Retour à Kunren', key: '__back' }] };
+const messagesItem = () => ({
+  href: '#/messages',
+  icon: '文',
+  label: 'Messagerie',
+  key: 'messages',
+  badge: state.me && state.me.unreadMessages,
+});
+function spaceGroups(space = activeSpace()) {
+  if (space === 'conseil') {
+    const c = state.me.council || {};
+    return [
+      BACK,
+      {
+        title: 'Conseil stratégique',
+        items: [
+          { href: '#/conseil', icon: '策', label: "Vue d'ensemble", key: 'conseil' },
+          { href: '#/conseil/ordres', icon: '令', label: 'Ordres de mission', key: 'conseil/ordres' },
+          { href: '#/conseil/reunions', icon: '会', label: 'Réunions', key: 'conseil/reunions' },
+          { href: '#/conseil/votes', icon: '票', label: 'Votes', key: 'conseil/votes' },
+          { href: '#/conseil/membres', icon: '名', label: 'Membres', key: 'conseil/membres' },
+          messagesItem(),
+        ],
+      },
+      {
+        title: 'Liens utiles',
+        items: [
+          { href: '#/bataillons', icon: '旗', label: 'Bataillons', key: 'bataillons' },
+          { href: '#/operations', icon: '戦', label: 'Opérations', key: 'operations' },
+          ...(c.order
+            ? [{ href: '#/conseil/ordres?nouveau=1', icon: '新', label: 'Rédiger un ordre', key: '__new' }]
+            : []),
+        ],
+      },
+    ];
+  }
   const d = state.dip;
+  const g = [BACK];
+  const poleGroup = () => {
+    const poles = ((d && d.poles) || []).filter((p) => (p.access ? p.access.see : true));
+    if (poles.length)
+      g.push({
+        title: 'Pôles',
+        items: poles.map((p) => ({
+          href: `#/${space}/poles/${p.key}`,
+          icon: p.icon || '◆',
+          label: p.name,
+          key: `${space}/poles/${p.key}`,
+        })),
+      });
+  };
+  if (space === 'militaire') {
+    g.push({
+      title: 'Espace militaire',
+      items: [
+        { href: '#/militaire', icon: 'crossed-swords', label: "Vue d'ensemble", key: 'militaire' },
+        { href: '#/operations', icon: '戦', label: 'Opérations', key: 'operations' },
+        { href: '#/escouades', icon: 'flag-objective', label: 'Escouades et drapeaux', key: 'escouades' },
+        { href: '#/cours', icon: '巻', label: 'Cours', key: 'cours' },
+        { href: '#/classement?vue=captures', icon: 'laurels-trophy', label: 'Captures', key: 'classement' },
+        ...(can('involvement.view')
+          ? [{ href: '#/implication', icon: 'checklist', label: 'Implication', key: 'implication' }]
+          : []),
+        messagesItem(),
+      ],
+    });
+    poleGroup();
+    return g;
+  }
+  return spaceGroupsDiplomatie(d, g, poleGroup);
+}
+function spaceGroupsDiplomatie(d, g, poleGroup) {
   const a = (d && d.access) || {};
-  const g = [{ title: null, items: [{ href: '#/', icon: '←', label: 'Retour à Kunren', key: '__back' }] }];
   g.push({
     title: 'Diplomatie',
     items: [
@@ -166,40 +262,23 @@ function spaceGroups() {
         : []),
       { href: '#/diplomatie/pouvoirs', icon: '権', label: 'Pouvoirs', key: 'diplomatie/pouvoirs' },
       { href: '#/diplomatie/casier', icon: '箱', label: 'Mon casier', key: 'diplomatie/casier' },
-      {
-        href: '#/messages',
-        icon: '文',
-        label: 'Messagerie',
-        key: 'messages',
-        badge: state.me && state.me.unreadMessages,
-      },
+      messagesItem(),
     ],
   });
-  const poles = ((d && d.poles) || []).filter((p) => p.see);
-  if (poles.length)
-    g.push({
-      title: 'Pôles',
-      items: poles.map((p) => ({
-        href: `#/diplomatie/poles/${p.key}`,
-        icon: p.icon || '◆',
-        label: p.name,
-        key: `diplomatie/poles/${p.key}`,
-      })),
-    });
+  poleGroup();
   return g;
 }
-const inSpace = () => /^#\/diplomatie(\/|$)/.test(location.hash);
 function navKey() {
   const parts = location.hash.replace(/^#\/?/, '').split('?')[0].split('/');
-  if (parts[0] !== 'diplomatie') return parts[0];
+  if (!SPACE_BRAND[parts[0]]) return parts[0];
   return parts.slice(0, parts[1] === 'poles' ? 3 : 2).join('/');
 }
 
 function layout() {
   const me = state.me;
   const s = state.meta.settings;
-  const space = inSpace() && state.dip;
-  const groups = space ? spaceGroups() : navGroups();
+  const space = activeSpace();
+  const groups = space ? spaceGroups(space) : navGroups();
   const current = navKey();
   const bottom = space
     ? [groups[0].items[0], ...groups[1].items.slice(0, 3)]
@@ -217,7 +296,7 @@ function layout() {
     <button class="icon-btn menu-btn" id="menu-btn" aria-label="Menu">${icon('menu')}</button>
     ${
       space
-        ? html`<a class="brand" href="#/diplomatie"><span class="seal">和</span><span><b>DIPLOMATIE</b><small>${s.siteName} · ${s.village}</small></span></a>`
+        ? html`<a class="brand" href="${SPACE_BRAND[space].href}"><span class="seal">${SPACE_BRAND[space].seal}</span><span><b>${SPACE_BRAND[space].name}</b><small>${s.siteName} · ${s.village}</small></span></a>`
         : html`<a class="brand" href="#/"><span class="seal">${[...(s.siteKanji || s.siteName)][0]}</span><span><b>${s.siteName.toUpperCase()}</b><small>Les bataillons de ${s.village}</small></span></a>`
     }
     <button class="search-btn" data-palette type="button" aria-label="Recherche rapide"><span>⌕</span><span class="search-label">Rechercher…</span><kbd>Ctrl K</kbd></button>
@@ -288,7 +367,7 @@ document.addEventListener('keydown', (e) => {
 let shellSpace = null;
 function renderShell() {
   const app = document.getElementById('app');
-  shellSpace = inSpace() && state.dip ? 'diplomatie' : '';
+  shellSpace = activeSpace();
   document.body.dataset.space = shellSpace;
   const oldMain = document.getElementById('main');
   mount(app, layout());
@@ -335,7 +414,7 @@ export async function route() {
     }
     if (id !== renderId) return;
   }
-  if ((inSpace() && state.dip ? 'diplomatie' : '') !== shellSpace) renderShell();
+  if (activeSpace() !== shellSpace) renderShell();
   const current = navKey();
   document
     .querySelectorAll('.sidebar a, .bottom-nav a')
@@ -372,6 +451,7 @@ export async function route() {
       );
       return;
     }
+    console.error(e); // détail de l'erreur (console du navigateur, F12) pour le signaler
     mount(
       main,
       html`<section class="page narrow"><div class="card center"><h1>Oups</h1><p>${e.message}</p><a href="#/">Retour à l'accueil</a></div></section>`,
@@ -447,7 +527,7 @@ async function pollUnread() {
   listenPush();
   window.addEventListener('hashchange', route);
   initPalette(() =>
-    (inSpace() && state.dip ? spaceGroups() : navGroups()).map((g) => ({
+    (activeSpace() ? spaceGroups() : navGroups()).map((g) => ({
       title: g.title || 'Navigation',
       items: g.items.filter((i) => i.key !== '__back').map((i) => ({ icon: i.icon, label: i.label, href: i.href })),
     })),

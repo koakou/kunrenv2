@@ -45,6 +45,8 @@ const PERM_GROUPS = [
       'battalion.admin': 'Créer, modifier, fermer, fusionner et supprimer des bataillons',
       'assignment.edit': 'Changer un ninja de bataillon',
       'operation.manage': 'Déclarer des opérations et mobiliser des bataillons',
+      'capture.record': 'Enregistrer les captures (drapeaux, cibles) des ninjas',
+      'involvement.view': 'Voir le suivi de présence et d’implication de chacun',
       'squad.manage': 'Gérer toutes les escouades',
     },
   ],
@@ -72,6 +74,13 @@ const PERM_GROUPS = [
       'diplomacy.manage': "Diriger l'espace Diplomatie (pôles, membres, rangs, relations)",
       'treasury.view': 'Consulter la trésorerie',
       'treasury.manage': 'Enregistrer des mouvements de fonds',
+    },
+  ],
+  [
+    'Espace militaire',
+    {
+      'military.access': "Entrer dans l'espace Militaire et tout consulter sans être membre d'un pôle",
+      'military.manage': "Diriger l'espace Militaire (pôles, membres, rangs)",
     },
   ],
   [
@@ -125,5 +134,10 @@ const PERMS_V3 = { commandement: ['call.manage'] };
 // v1.7 : le commandement consulte le Conseil et accorde maîtrises et pouvoirs.
 // Émettre des ordres reste réservé aux membres du Conseil (ou au droit « council.order » donné à la main).
 const PERMS_V4 = { commandement: ['council.access', 'power.grant'] };
+const PERMS_V5 = {
+  commandement: ['military.access', 'military.manage', 'capture.record', 'involvement.view'],
+  chef: ['capture.record', 'involvement.view'],
+  instructeur: ['military.access', 'capture.record', 'involvement.view'],
+};
 
-module.exports = { ROLES, PERMS, PERM_GROUPS, DEFAULT_ROLE_PERMS, PERMS_V2, PERMS_V3, PERMS_V4 };
+module.exports = { ROLES, PERMS, PERM_GROUPS, DEFAULT_ROLE_PERMS, PERMS_V2, PERMS_V3, PERMS_V4, PERMS_V5 };

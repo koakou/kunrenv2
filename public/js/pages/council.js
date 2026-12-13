@@ -25,7 +25,6 @@ import {
   options,
   userPicker,
   on,
-  subnav,
   toLocalInput,
   orderKinds,
   orderKindLabel,
@@ -51,20 +50,6 @@ const orderStatus = (s) => pill(...(ORDER_STATUS[s] || [s, '']));
 function head(title, sub, active, access, actions = '') {
   return html`<header class="page-head council-head"><div><p class="eyebrow">Conseil stratégique</p><h1>${title}</h1>${sub ? html`<p class="muted">${sub}</p>` : ''}</div>
       <div class="row wrap">${actions}</div></header>
-    ${subnav(
-      [
-        {
-          items: [
-            { key: 'conseil', label: "Vue d'ensemble", href: '#/conseil' },
-            { key: 'ordres', label: 'Ordres de mission', href: '#/conseil/ordres' },
-            { key: 'reunions', label: 'Réunions', href: '#/conseil/reunions' },
-            { key: 'votes', label: 'Votes', href: '#/conseil/votes' },
-            { key: 'membres', label: 'Membres', href: '#/conseil/membres' },
-          ],
-        },
-      ],
-      active,
-    )}
     ${access && !access.member ? html`<p class="hint">Tu consultes le Conseil sans en être membre${access.order ? ' (tu peux émettre des ordres)' : ''}.</p>` : ''}`;
 }
 
@@ -181,6 +166,7 @@ export async function orders(main, { query }) {
   );
   const n = main.querySelector('#new-order');
   if (n) n.onclick = () => orderForm(null);
+  if (query.nouveau && d.access.order) orderForm(null);
 }
 
 // ── Mes ordres (destinataires : instructeurs, chefs, ninjas nommés) ─────

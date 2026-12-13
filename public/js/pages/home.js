@@ -20,6 +20,7 @@ import {
   glyph,
   ico,
   batEmblem,
+  icon,
 } from '../lib.js';
 import { pushStatus, pushControl } from '../push.js';
 
@@ -232,10 +233,20 @@ async function villageNow(box) {
     <div class="now-feed"><h3>Nouvelles du village</h3>
       ${
         feed.length
-          ? html`<ul class="now-list">${feed.map((f) => html`<li><span class="now-ico" style="${f.color ? `--c:${f.color}` : ''}">${glyph(f.icon)}</span><div><a href="${f.link}">${f.text}</a><small>${ago(f.at)}</small></div></li>`)}</ul>`
+          ? html`<ul class="now-list">${feed.map((f) => html`<li><span class="now-ico" style="${f.color ? `--c:${f.color}` : ''}">${glyph(f.icon)}</span><div><a href="${f.link}">${f.text}</a><small>${ago(f.at)}</small></div>${data.can_hide && f.key ? html`<button class="icon-btn feed-hide" data-feed-hide="${f.key}" title="Retirer cette nouvelle" aria-label="Retirer cette nouvelle">${icon('x')}</button>` : ''}</li>`)}</ul>`
           : html`<p class="muted small">Pas encore de nouvelles.</p>`
       }</div>`,
   );
+  if (!box._hide) {
+    box._hide = true;
+    box.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-feed-hide]');
+      if (!b) return;
+      await api('/village/feed/hide', { method: 'POST', body: { key: b.dataset.feedHide } }).catch(fail);
+      b.closest('li').remove();
+      toast('Nouvelle retirée du fil');
+    });
+  }
   const tick = () => {
     if (!document.body.contains(box)) return false;
     const now = Date.now();
