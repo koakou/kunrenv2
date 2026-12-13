@@ -20,7 +20,7 @@ router.get('/battalions', h((req, res) => {
                     (SELECT COUNT(*) FROM assignments a WHERE a.battalion_id = b.id AND a.end_at IS NULL) AS members,
                     c.title AS req_course
                     FROM battalions b LEFT JOIN users u ON u.id = b.chief_id LEFT JOIN courses c ON c.id = b.req_course_id
-                    WHERE b.status = 'actif' OR ? ORDER BY b.kind, b.name`, req.query.all === '1' && core.can(req.user, 'battalion.admin'));
+                    WHERE b.status = 'actif' OR ? ORDER BY b.kind, b.category, b.name COLLATE NOCASE`, req.query.all === '1' && core.can(req.user, 'battalion.admin'));
   res.json(rows.filter((b) => canSee(b, req.user)).map((b) => {
     const out = { ...b, chief: b.chief_name || b.chief_display || null };
     if (req.user) {
@@ -45,6 +45,7 @@ router.get('/battalions/:id', h((req, res) => {
     upcoming: all("SELECT * FROM events WHERE battalion_id = ? AND status = 'prevu' AND starts_at >= ? ORDER BY starts_at LIMIT 10", b.id, now).map(({ plan, ...e }) => e),
     courses: all('SELECT id, title, category FROM courses WHERE unlock_battalion_id = ? AND active = 1', b.id),
     test: get('SELECT id, title, duration_min FROM tests WHERE battalion_id = ? AND active = 1', b.id) || null,
+    orders: require('./council').forBattalion(b.id, req.user),
   };
   if (req.user) {
     out.is_member = req.user.battalions.includes(b.id);
@@ -79,6 +80,11 @@ function readBattalion(body, partial) {
   const s = (k, o) => { if (!partial || k in body) f[k] = str(body[k], o); };
   s('name', { max: 80, required: !partial, name: 'Nom' });
   s('description', { max: 4000 }); s('conditions', { max: 2000 }); s('discord_role_id', { max: 30 });
+  s('sigle', { max: 8 }); s('nickname', { max: 40 });
+  if (!partial || 'category' in body) {
+    f.category = body.category || null;
+    if (f.category && !(getSetting('battalionCategories') || []).includes(f.category)) throw new HttpError(400, 'Catégorie de bataillon inconnue');
+  }
   if (!partial || 'color' in body) f.color = /^#[0-9a-f]{6}$/i.test(body.color || '') ? body.color : '#0a3f30';
   if (!partial || 'kind' in body) f.kind = oneOf(body.kind || 'special', ['base', 'special'], 'Type');
   if (!partial || 'visibility' in body) f.visibility = oneOf(body.visibility || 'public', ['public', 'members', 'staff'], 'Visibilité');

@@ -12,11 +12,11 @@ const { HttpError } = require('./http');
 const DEFS = {
   grades: {
     label: 'Grades', help: 'Du plus bas au plus haut. L\'ordre compte : il sert aux grades minimum.', ordered: true,
-    refs: [['users', 'grade'], ['battalions', 'req_grade'], ['courses', 'min_grade'], ['courses', 'unlock_grade']],
+    refs: [['users', 'grade'], ['battalions', 'req_grade'], ['courses', 'min_grade'], ['courses', 'unlock_grade'], ['powers', 'req_grade'], ['calls', 'min_grade']],
   },
   chakraNatures: {
     label: 'Natures de chakra', help: 'Proposées sur les livrets et comme condition d\'entrée des bataillons.',
-    refs: [['users', 'chakra', 'json'], ['battalions', 'req_chakra'], ['courses', 'chakra']],
+    refs: [['users', 'chakra', 'json'], ['battalions', 'req_chakra'], ['courses', 'chakra'], ['courses', 'grants_mastery'], ['user_masteries', 'nature'], ['powers', 'req_chakra']],
   },
   paths: { label: 'Voies de combat', help: 'Ninjutsu, Taijutsu, Kenjutsu…', refs: [['users', 'path']] },
   specialties: { label: 'Spécialités', help: 'Servent aux recommandations de cours.', refs: [['users', 'specialties', 'json'], ['courses', 'specialty']] },
@@ -27,6 +27,22 @@ const DEFS = {
   courseCategories: {
     label: 'Catégories de cours', help: 'Académie, Cours, Formation… Ajoute les tiennes.', keyed: true,
     refs: [['courses', 'category']],
+  },
+  battalionCategories: {
+    label: 'Catégories de bataillons', help: 'Regroupent les bataillons dans l\'annuaire et l\'administration (Soutien, Combat…).', ordered: true,
+    refs: [['battalions', 'category']],
+  },
+  courseLevels: {
+    label: 'Niveaux des cours', help: 'Du plus simple au plus exigeant.', ordered: true,
+    refs: [['courses', 'level']],
+  },
+  missionRanks: {
+    label: 'Rangs de mission', help: 'Du plus simple au plus dangereux. Utilisés par les opérations et les ordres du Conseil.', ordered: true,
+    refs: [['operations', 'rank'], ['council_orders', 'rank']],
+  },
+  orderKinds: {
+    label: 'Types d\'ordre du Conseil', help: 'Mission, entraînement ciblé, renseignement… Ajoute les tiens.', keyed: true,
+    refs: [['council_orders', 'kind']],
   },
   operationKinds: {
     label: 'Types d\'opération', help: 'Guerre, Capture, Mission… « Suivi de cible » ajoute la fiche de la cible (en fuite, capturée…).', keyed: true, icons: true, target: true,

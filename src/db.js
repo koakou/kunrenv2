@@ -301,6 +301,92 @@ CREATE TABLE IF NOT EXISTS call_applications (
 CREATE INDEX IF NOT EXISTS idx_call_apps ON call_applications(call_id, status);
 `);
 
+// v1.7 : bataillons rangés par catégorie, pouvoirs supplémentaires, maîtrises de nature, Conseil stratégique
+addColumn('battalions', 'seed_key', 'TEXT');        // repère interne des bataillons de départ (config.js), jamais affiché
+addColumn('battalions', 'sigle', 'TEXT');           // abréviation courte : B1, MED…
+addColumn('battalions', 'category', 'TEXT');        // regroupement : Bataillons de base, Natures, Soutien…
+addColumn('battalions', 'nickname', 'TEXT');        // surnom facultatif
+addColumn('operations', 'rank', 'TEXT');            // rang de mission : D, C, B, A, S
+addColumn('operations', 'order_id', 'INTEGER');     // ordre du Conseil à l'origine de l'opération
+addColumn('courses', 'level', 'TEXT');              // Initiation, Intermédiaire, Avancé, Maîtrise
+addColumn('courses', 'grants_mastery', 'TEXT');     // nature dont la maîtrise est accordée en validant le cours
+addColumn('events', 'order_id', 'INTEGER');         // ordre du Conseil à l'origine de la séance
+db.exec(`
+CREATE TABLE IF NOT EXISTS powers (
+  id INTEGER PRIMARY KEY, key TEXT UNIQUE, name TEXT NOT NULL UNIQUE, kind TEXT, description TEXT,
+  color TEXT, req_chakra TEXT, req_grade TEXT, active INTEGER NOT NULL DEFAULT 1, position INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS user_powers (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  power_id INTEGER NOT NULL REFERENCES powers(id) ON DELETE CASCADE,
+  note TEXT, granted_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (user_id, power_id)
+);
+-- Maîtrise d'une nature : le ninja est reconnu maître de l'élément et gagne une technique supplémentaire
+CREATE TABLE IF NOT EXISTS user_masteries (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  nature TEXT NOT NULL, technique TEXT, granted_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (user_id, nature)
+);
+
+-- Conseil stratégique : membres, ordres de mission, réunions, propositions et votes
+CREATE TABLE IF NOT EXISTS council_members (
+  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  rank TEXT NOT NULL DEFAULT 'conseiller',         -- president | conseiller | observateur
+  title TEXT, joined_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS council_orders (
+  id INTEGER PRIMARY KEY, ref TEXT, title TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'mission',
+  priority TEXT NOT NULL DEFAULT 'normale',        -- basse | normale | haute | critique
+  status TEXT NOT NULL DEFAULT 'brouillon',        -- brouillon | emis | accuse | en_cours | accompli | echec | annule
+  objective TEXT, details TEXT, location TEXT, rank TEXT, deadline TEXT,
+  to_instructors INTEGER NOT NULL DEFAULT 0,       -- adressé à tout le corps des instructeurs
+  confidential INTEGER NOT NULL DEFAULT 0,         -- masqué aux simples membres des bataillons visés
+  operation_id INTEGER REFERENCES operations(id) ON DELETE SET NULL,
+  event_id INTEGER REFERENCES events(id) ON DELETE SET NULL,
+  report TEXT, issued_by INTEGER REFERENCES users(id) ON DELETE SET NULL, issued_at TEXT,
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS council_order_battalions (
+  order_id INTEGER NOT NULL REFERENCES council_orders(id) ON DELETE CASCADE,
+  battalion_id INTEGER NOT NULL REFERENCES battalions(id) ON DELETE CASCADE, PRIMARY KEY (order_id, battalion_id)
+);
+CREATE TABLE IF NOT EXISTS council_order_people (
+  order_id INTEGER NOT NULL REFERENCES council_orders(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, PRIMARY KEY (order_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS council_order_log (
+  id INTEGER PRIMARY KEY, order_id INTEGER NOT NULL REFERENCES council_orders(id) ON DELETE CASCADE,
+  user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  kind TEXT NOT NULL DEFAULT 'commentaire',        -- commentaire | rapport | statut
+  text TEXT NOT NULL, at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_order_log ON council_order_log(order_id, id);
+CREATE TABLE IF NOT EXISTS council_meetings (
+  id INTEGER PRIMARY KEY, title TEXT NOT NULL, starts_at TEXT NOT NULL, location TEXT, agenda TEXT, minutes TEXT,
+  status TEXT NOT NULL DEFAULT 'prevue',           -- prevue | tenue | annulee
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL, created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS council_meeting_presence (
+  meeting_id INTEGER NOT NULL REFERENCES council_meetings(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  response TEXT NOT NULL DEFAULT 'present', PRIMARY KEY (meeting_id, user_id)   -- present | absent | excuse
+);
+CREATE TABLE IF NOT EXISTS council_proposals (
+  id INTEGER PRIMARY KEY, title TEXT NOT NULL, body TEXT,
+  status TEXT NOT NULL DEFAULT 'ouverte',          -- ouverte | adoptee | rejetee | retiree
+  closes_at TEXT, author_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  decided_at TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS council_votes (
+  proposal_id INTEGER NOT NULL REFERENCES council_proposals(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  vote TEXT NOT NULL,                              -- pour | contre | abstention
+  at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (proposal_id, user_id)
+);
+`);
+
 // ── Helpers ────────────────────────────────────────────────────────────────
 const stmtCache = new Map();
 function prep(sql) {
@@ -334,6 +420,10 @@ const DEFAULT_SETTINGS = {
   evalScale: cfg.evalScale,
   courseCategories: cfg.courseCategories,
   operationKinds: cfg.operationKinds,
+  battalionCategories: cfg.battalionCategories,
+  orderKinds: cfg.orderKinds,
+  missionRanks: cfg.missionRanks,
+  courseLevels: cfg.courseLevels,
   xpPerPresence: cfg.xpPerPresence,
   xpBonusByNote: cfg.xpBonusByNote,
   autoAssignRule: 'equilibre',       // equilibre | manuel
@@ -363,6 +453,104 @@ function allSettings() {
   return out;
 }
 
+// Questions à choix du test d'entrée du bataillon médical (sans référence à des techniques de l'œuvre d'origine)
+const MEDICAL_TEST_QCM = [
+  { type: 'qcm', text: 'Un allié saigne abondamment à la cuisse. Que fais-tu en premier ?', choices: ['Je continue le combat', 'Je comprime la plaie et je le mets à couvert', 'Je lui donne à boire'], answer: 1, points: 2 },
+  { type: 'qcm', text: 'Avant de soigner un blessé sous le feu ennemi, quelle est la priorité ?', choices: ['Le mettre à l\'abri', 'Le soigner sur place', 'Attendre la fin du combat'], answer: 0, points: 2 },
+];
+
+/** Crée un bataillon de départ décrit dans config.js. */
+function insertDefaultBattalion(b) {
+  const grades = getSetting('grades') || [];
+  run(`INSERT INTO battalions(name, kind, description, color, visibility, req_chakra, req_grade, conditions, seed_key, sigle, category, nickname)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+  b.name, b.kind || 'special', b.description, b.color, b.visibility || 'public', b.reqChakra || null,
+  b.reqGrade && grades.includes(b.reqGrade) ? b.reqGrade : null,
+  (b.kind || 'special') === 'special' ? 'Être repéré par un instructeur ou candidater, puis réussir le test écrit.' : 'Affectation automatique à la sortie de l\'académie.',
+  b.key, b.sigle || null, b.category || null, b.nickname || null);
+}
+
+// Catalogue de cours ajouté en v1.7 (créé s'il manque un cours du même titre).
+// [titre, description, catégorie, niveau, nature, spécialité, clé du bataillon débloqué, maîtrise accordée]
+const COURSE_CATALOG = [
+  ['Lecture du terrain et orientation', 'Lire une carte, choisir un itinéraire, repérer les points d\'appui et les zones dangereuses.', 'tactique', 'Initiation'],
+  ['Rédiger un rapport de mission', 'Ce que le commandement attend d\'un rapport : faits, chiffres, recommandations. Exercice écrit.', 'cours', 'Initiation'],
+  ['Travail en escouade : formations et signaux', 'Formations de déplacement, signaux silencieux, répartition des rôles dans une escouade de quatre.', 'tactique', 'Intermédiaire'],
+  ['Discrétion et filature', 'Se déplacer sans bruit, suivre une cible sans se faire repérer, décrocher proprement.', 'formation', 'Intermédiaire', null, 'Éclaireur', 'reconnaissance'],
+  ['Pistage et détection du chakra', 'Suivre une piste, lire les traces, sentir une présence et estimer sa force.', 'formation', 'Intermédiaire', null, 'Sensoriel', 'sensoriel'],
+  ['Pièges et fortifications de campagne', 'Poser et désamorcer des pièges, fortifier un campement en peu de temps.', 'formation', 'Intermédiaire', null, null, 'genie'],
+  ['Genjutsu : reconnaître et briser une illusion', 'Repérer les signes d\'une illusion, la rompre seul ou avec l\'aide d\'un équipier.', 'cours', 'Intermédiaire'],
+  ['Initiation aux sceaux', 'Principes des scellements, sceaux de stockage et premières barrières.', 'cours', 'Intermédiaire', null, 'Barrière', 'sceaux'],
+  ['Kenjutsu : garde, parade et riposte', 'Travail de la garde, des parades et des ripostes pour les trois styles de lame.', 'cours', 'Intermédiaire', null, null, 'lames'],
+  ['Escorte de convoi', 'Protéger un convoi ou une personnalité : dispositif, itinéraire, réaction à une embuscade.', 'formation', 'Intermédiaire', null, null, 'escorte'],
+  ['Organisation d\'un repli', 'Couvrir une retraite : fumigènes, murs, ordre de passage, point de ralliement.', 'formation', 'Avancé', null, 'Fumigènes', 'repli'],
+  ['Combiner les natures en binôme', 'Associer deux natures pour décupler une technique : feu et vent, eau et foudre, terre et eau.', 'cours', 'Avancé'],
+  ['Préparer une opération', 'Du renseignement à l\'ordre de mission : objectifs, moyens, plan de repli. Destiné aux futurs cadres.', 'tactique', 'Avancé'],
+  ...['Katon', 'Fûton', 'Raiton', 'Suiton', 'Doton'].map((n) => [`Épreuve de maîtrise ${n}`,
+    `Épreuve finale de l'élément ${n}. La réussir fait du ninja un maître de cette nature : il gagne une technique supplémentaire, notée sur son livret.`,
+    'maitrise', 'Maîtrise', n, null, null, n]),
+];
+
+/**
+ * Contenu de la v1.7, appliqué une seule fois aux bases existantes :
+ * bataillons renommés et rangés par catégorie, nouveaux bataillons, types de mission, catalogue de cours, pouvoirs.
+ * Un élément modifié ou supprimé à la main n'est pas recréé ensuite.
+ */
+function migrateContentV4() {
+  if ((getSetting('contentVersion') || 0) >= 4) return;
+  const hasCjk = (t) => /[\u3040-\u9fff]/.test(t || '');
+  tx(() => {
+    for (const b of cfg.defaultBattalions) {
+      let row = get('SELECT * FROM battalions WHERE seed_key = ?', b.key);
+      if (!row) {
+        for (const n of [b.name, ...(b.oldNames || [])]) {
+          row = get('SELECT * FROM battalions WHERE name = ? AND seed_key IS NULL', n);
+          if (row) break;
+        }
+      }
+      if (!row) { insertDefaultBattalion(b); continue; }
+      const f = { seed_key: b.key };
+      if ((b.oldNames || []).includes(row.name)) f.name = b.name;
+      if (!row.sigle && b.sigle) f.sigle = b.sigle;
+      if (!row.category && b.category) f.category = b.category;
+      if (!row.nickname && b.nickname) f.nickname = b.nickname;
+      if (hasCjk(row.description) || /^(Bataillon de base : entraînement général et cohésion\.)$/.test(row.description || '')) f.description = b.description;
+      const keys = Object.keys(f);
+      run(`UPDATE battalions SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`, ...keys.map((k) => f[k]), row.id);
+    }
+    // Listes à clé : on ajoute les éléments manquants, sans toucher à ceux qui existent
+    const addKeyed = (name) => {
+      const cur = getSetting(name) || [];
+      const add = (cfg[name] || []).filter((d) => !cur.some((c) => c.key === d.key));
+      if (add.length) setSetting(name, [...cur, ...add]);
+    };
+    addKeyed('operationKinds'); addKeyed('courseCategories');
+    // Icônes des types d'opération : symboles sobres à la place des emojis de départ
+    const icons = { '⚔': '戦', '⛓': '捕', '🗺': '任' };
+    setSetting('operationKinds', (getSetting('operationKinds') || []).map((k) => (icons[k.icon] ? { ...k, icon: icons[k.icon] } : k)));
+    // Cours : un titre trop proche de l'œuvre d'origine est renommé, le catalogue est complété
+    run("UPDATE courses SET title = 'Ninjutsu médical : refermer une plaie', description = 'Initiation aux soins par le chakra. Contrôle fin du chakra requis.' WHERE title = 'Ninjutsu médical : Shôsen'");
+    for (const t of all("SELECT id, questions FROM tests WHERE questions LIKE '%Kage bunshin%' OR questions LIKE '%pilule du soldat%'")) {
+      const q = JSON.parse(t.questions).filter((x) => x.type !== 'qcm');
+      run('UPDATE tests SET questions = ? WHERE id = ?', JSON.stringify([...MEDICAL_TEST_QCM, ...q]), t.id);
+    }
+    if (get('SELECT 1 AS x FROM courses LIMIT 1')) addCourseCatalog();
+    if (!get('SELECT 1 AS x FROM powers LIMIT 1')) {
+      cfg.defaultPowers.forEach((p, i) => run('INSERT INTO powers(key, name, kind, description, color, req_chakra, position) VALUES (?,?,?,?,?,?,?)',
+        p.key, p.name, p.kind || null, p.description || null, p.color || null, p.reqChakra || null, i));
+    }
+    setSetting('contentVersion', 4);
+  });
+}
+function addCourseCatalog() {
+  const batId = (key) => (key ? (get('SELECT id FROM battalions WHERE seed_key = ?', key) || {}).id || null : null);
+  for (const [title, description, category, level, chakra, specialty, bat, mastery] of COURSE_CATALOG) {
+    if (get('SELECT 1 AS x FROM courses WHERE title = ?', title)) continue;
+    run(`INSERT INTO courses(title, description, category, official, chakra, specialty, unlock_battalion_id, level, grants_mastery)
+         VALUES (?,?,?,1,?,?,?,?,?)`, title, description, category, chakra || null, specialty || null, batId(bat), level || null, mastery || null);
+  }
+}
+
 // ── Seed ───────────────────────────────────────────────────────────────────
 function seed() {
   const { DEFAULT_ROLE_PERMS } = require('./perms');
@@ -380,6 +568,12 @@ function seed() {
     const { PERMS_V3 } = require('./perms');
     for (const [role, perms] of Object.entries(PERMS_V3)) for (const p of perms) run('INSERT OR IGNORE INTO role_permissions(role, perm) VALUES (?, ?)', role, p);
     setSetting('permsVersion', 3);
+  }
+  // Droits ajoutés en v1.7 (Conseil stratégique, pouvoirs), même principe
+  if ((getSetting('permsVersion') || 1) < 4) {
+    const { PERMS_V4 } = require('./perms');
+    for (const [role, perms] of Object.entries(PERMS_V4)) for (const p of perms) run('INSERT OR IGNORE INTO role_permissions(role, perm) VALUES (?, ?)', role, p);
+    setSetting('permsVersion', 4);
   }
   if (!get('SELECT 1 AS x FROM clans LIMIT 1')) for (const c of cfg.defaultClans) run('INSERT INTO clans(name, gifts) VALUES (?, ?)', c.name, c.gifts);
   // Lore Zenkai, appliqué une seule fois par version (un clan ou une famille supprimé à la main ne revient pas au redémarrage)
@@ -407,15 +601,10 @@ function seed() {
       run('INSERT INTO conversations(subject, pole_id) VALUES (?, ?)', p.name, r.id);
     });
   }
+  if (!get("SELECT 1 AS x FROM conversations WHERE space = 'conseil'")) run("INSERT INTO conversations(subject, space) VALUES ('Conseil stratégique : salon', 'conseil')");
   if (!get("SELECT 1 AS x FROM conversations WHERE space = 'diplomatie'")) run("INSERT INTO conversations(subject, space) VALUES ('Diplomatie : salon général', 'diplomatie')");
   if (!get('SELECT 1 AS x FROM relations LIMIT 1')) for (const n of cfg.defaultRelations) run('INSERT INTO relations(name) VALUES (?)', n);
-  if (!get('SELECT 1 AS x FROM battalions LIMIT 1')) {
-    for (const b of cfg.defaultBattalions) {
-      run('INSERT INTO battalions(name, kind, description, color, visibility, req_chakra, conditions) VALUES (?,?,?,?,?,?,?)',
-        b.name, b.kind, b.description, b.color, b.visibility || 'public', b.reqChakra || null,
-        b.kind === 'special' ? 'Être repéré par un instructeur ou candidater, puis réussir le test écrit.' : 'Affectation automatique à la sortie de l\'académie.');
-    }
-  }
+  if (!get('SELECT 1 AS x FROM battalions LIMIT 1')) for (const b of cfg.defaultBattalions) insertDefaultBattalion(b);
   if (!get('SELECT 1 AS x FROM badges LIMIT 1')) {
     const badges = [
       ['Premier pas', 'Première présence à un cours', '🌱', 'presences', 1],
@@ -430,12 +619,12 @@ function seed() {
   }
   // Cours de base
   if (!get('SELECT 1 AS x FROM courses LIMIT 1')) {
-    const med = get('SELECT id FROM battalions WHERE name = ?', cfg.battalionName('medical'));
-    const cap = get('SELECT id FROM battalions WHERE name = ?', cfg.battalionName('capture'));
+    const med = get("SELECT id FROM battalions WHERE seed_key = 'medical'");
+    const cap = get("SELECT id FROM battalions WHERE seed_key = 'capture'");
     const courses = [
       ['Fin d\'académie : examen pratique', 'Valide la sortie de l\'académie : le ninja obtient son accès et rejoint un bataillon de base.', 'academie', 1, null, null, null, 1],
       ['Premiers soins sur le terrain', 'Bandages, points vitaux, stabiliser un blessé sous la pression.', 'formation', 1, null, 'Guérisseur', med && med.id, 0],
-      ['Ninjutsu médical : Shôsen', 'Initiation à la paume mystique. Contrôle fin du chakra requis.', 'formation', 1, null, 'Guérisseur', med && med.id, 0],
+      ['Ninjutsu médical : refermer une plaie', 'Initiation aux soins par le chakra. Contrôle fin du chakra requis.', 'formation', 1, null, 'Guérisseur', med && med.id, 0],
       ['Contrôle du chakra', 'Marche sur les arbres et sur l\'eau. Cours ouvert à tous.', 'cours', 1, null, null, null, 0],
       ['Immobilisation et capture', 'Techniques de contention, sceaux, travail en binôme.', 'formation', 1, null, 'Capture', cap && cap.id, 0],
       ['Katon : maîtrise du souffle', 'Puissance et précision des techniques de feu.', 'cours', 1, 'Katon', null, null, 0],
@@ -445,14 +634,14 @@ function seed() {
     for (const c of courses) run('INSERT INTO courses(title, description, category, official, chakra, specialty, unlock_battalion_id, grants_ninja) VALUES (?,?,?,?,?,?,?,?)', ...c);
     if (med) {
       const q = [
-        { type: 'qcm', text: 'Un allié saigne abondamment à la cuisse. Que fais-tu en premier ?', choices: ['Je continue le combat', 'Je comprime la plaie et je le mets à couvert', 'Je lui donne une pilule du soldat'], answer: 1, points: 2 },
-        { type: 'qcm', text: 'Quelle technique sert à refermer une plaie ?', choices: ['Shôsen no jutsu', 'Kage bunshin', 'Kawarimi'], answer: 0, points: 2 },
+        ...MEDICAL_TEST_QCM,
         { type: 'ouverte', text: 'Décris comment tu organiserais un poste de soins pendant une bataille.', points: 6 },
       ];
       run('INSERT INTO tests(battalion_id, title, instructions, questions, duration_min, deadline_days, pass_score) VALUES (?,?,?,?,?,?,?)',
         med.id, 'Test d\'entrée du bataillon médical', 'Réponds seul, sans aide. Les questions ouvertes sont corrigées à la main.', JSON.stringify(q), 30, 7, 50);
     }
   }
+  migrateContentV4();
 }
 
 module.exports = { db, addColumn, all, get, run, tx, getSetting, setSetting, allSettings, DEFAULT_SETTINGS, seed, DB_FILE };

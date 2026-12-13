@@ -13,7 +13,7 @@ router.get('/courses', h((req, res) => {
                     (SELECT COUNT(*) FROM events e WHERE e.course_id = c.id AND e.status = 'prevu' AND e.starts_at >= ?) AS upcoming,
                     (SELECT COUNT(*) FROM course_completions cc WHERE cc.course_id = c.id) AS graduates
                     FROM courses c LEFT JOIN battalions b ON b.id = c.unlock_battalion_id LEFT JOIN users u ON u.id = c.created_by
-                    WHERE c.active = 1 OR ? ORDER BY c.category, c.title`, new Date().toISOString(), req.query.all === '1' && core.can(req.user, 'event.create'));
+                    WHERE c.active = 1 OR ? ORDER BY c.category, c.title COLLATE NOCASE`, new Date().toISOString(), req.query.all === '1' && core.can(req.user, 'event.create'));
   if (req.user) {
     const done = new Set(all('SELECT course_id FROM course_completions WHERE user_id = ?', req.user.id).map((r) => r.course_id));
     for (const c of rows) {
@@ -36,7 +36,12 @@ function readCourse(body, user) {
     min_grade: body.min_grade || null, unlock_grade: body.unlock_grade || null,
     unlock_battalion_id: int(body.unlock_battalion_id, { min: 1 }),
     grants_ninja: body.grants_ninja && core.can(user, 'user.manage') ? 1 : 0,
+    level: body.level || null,
+    // Seuls ceux qui accordent les maîtrises peuvent créer une épreuve de maîtrise
+    grants_mastery: body.grants_mastery && core.can(user, 'power.grant') ? String(body.grants_mastery) : null,
   };
+  if (f.level && !(getSetting('courseLevels') || []).includes(f.level)) throw new HttpError(400, 'Niveau inconnu');
+  if (f.grants_mastery && !(getSetting('chakraNatures') || []).includes(f.grants_mastery)) throw new HttpError(400, 'Nature inconnue');
   if (f.min_grade && !s.includes(f.min_grade)) throw new HttpError(400, 'Grade inconnu');
   if (f.unlock_grade && !s.includes(f.unlock_grade)) throw new HttpError(400, 'Grade inconnu');
   return f;
@@ -57,6 +62,7 @@ router.patch('/courses/:id', needPerm('event.create'), h((req, res) => {
   const f = readCourse({ ...c, ...req.body }, req.user);
   if ('active' in req.body) f.active = req.body.active ? 1 : 0;
   if (!core.can(req.user, 'user.manage')) f.grants_ninja = c.grants_ninja;
+  if (!core.can(req.user, 'power.grant')) f.grants_mastery = c.grants_mastery;
   const keys = Object.keys(f);
   run(`UPDATE courses SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`, ...keys.map((k) => f[k]), c.id);
   core.audit(req.user, 'cours modifié', f.title);
@@ -178,6 +184,8 @@ router.post('/events', needAuth, h((req, res) => {
     return out;
   });
   core.audit(req.user, f.kind === 'cours' ? 'cours programmé' : 'entraînement programmé', f.title, repeat ? `${repeat + 1} séances` : f.starts_at);
+  // Séance programmée en réponse à un ordre du Conseil
+  if (req.body.order_id) require('./council').linkEvent(Number(req.body.order_id), ids[0], req.user);
   if (f.battalion_id) {
     core.notify(core.battalionMembers(f.battalion_id).filter((u) => u !== req.user.id), `Nouvel entraînement : ${f.title}`,
       new Date(f.starts_at).toLocaleString('fr-FR', { timeZone: process.env.TZ_DISPLAY || 'Europe/Paris' }), `#/evenements/${ids[0]}`);
@@ -227,7 +235,7 @@ router.post('/events/:id/notify', needAuth, h((req, res) => {
   const e = loadManaged(req);
   const message = str(req.body.message, { max: 500, required: true, name: 'Message' });
   const users = all("SELECT user_id FROM registrations WHERE event_id = ? AND status IN ('inscrit', 'attente')", e.id).map((r) => r.user_id).filter((u) => u !== req.user.id);
-  core.notify(users, `📣 ${e.title}`, message, `#/evenements/${e.id}`);
+  core.notify(users, `Séance « ${e.title} »`, message, `#/evenements/${e.id}`);
   core.audit(req.user, 'message aux inscrits', e.title, `${users.length} destinataire(s)`);
   res.json({ ok: true, sent: users.length });
 }));
@@ -342,6 +350,10 @@ router.post('/events/:id/validate', needAuth, h((req, res) => {
     run('UPDATE registrations SET validated = 1 WHERE id = ?', r.id);
     run('INSERT OR IGNORE INTO course_completions(user_id, course_id, validated_by) VALUES (?,?,?)', uid, c.id, req.user.id);
     let msg = `Tu as validé : ${c.title}.`;
+    // Épreuve de maîtrise : le ninja devient maître de la nature (s'il la possède)
+    if (c.grants_mastery) {
+      try { if (require('./powers').grantMastery(uid, c.grants_mastery, { actor: req.user, source: c.title })) msg += ` Maîtrise ${c.grants_mastery} reconnue.`; } catch { /* nature absente : pas de maîtrise */ }
+    }
     if (c.grants_ninja) {
       const b = core.promoteToNinja(uid, req.user, `Cours validé : ${c.title}`);
       if (b) msg += ` Affectation : ${b.name}.`;
@@ -378,7 +390,7 @@ function ics(req, res) {
   }
   for (const o of ops) {
     lines.push('BEGIN:VEVENT', `UID:op-${o.id}@${host}`, `DTSTAMP:${icsDate(new Date().toISOString())}`, `DTSTART:${icsDate(o.starts_at)}`,
-      `DTEND:${icsDate(new Date(new Date(o.starts_at).getTime() + 2 * 3600000).toISOString())}`, `SUMMARY:${icsText('⚔ ' + o.name)}`,
+      `DTEND:${icsDate(new Date(new Date(o.starts_at).getTime() + 2 * 3600000).toISOString())}`, `SUMMARY:${icsText('Opération : ' + o.name)}`,
       `DESCRIPTION:${icsText(o.objectives)}`, `LOCATION:${icsText(o.location)}`, 'END:VEVENT');
   }
   lines.push('END:VCALENDAR');

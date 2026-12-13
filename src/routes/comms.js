@@ -33,9 +33,9 @@ router.post('/announcements', needAuth, h((req, res) => {
   const b = bid ? get('SELECT name FROM battalions WHERE id = ?', bid) : null;
   if (req.body.notify !== false) {
     const users = bid ? core.battalionMembers(bid) : all("SELECT id FROM users WHERE status = 'actif' AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = users.id)").map((u) => u.id);
-    core.notify(users.filter((u) => u !== req.user.id), `📣 ${b ? b.name + ' : ' : ''}${title}`, body ? body.slice(0, 200) : null, bid ? `#/bataillons/${bid}` : '#/');
+    core.notify(users.filter((u) => u !== req.user.id), `Annonce${b ? ` · ${b.name}` : ''} : ${title}`, body ? body.slice(0, 200) : null, bid ? `#/bataillons/${bid}` : '#/');
   }
-  if (req.body.discord) core.discord(null, { title: `📣 ${title}`, description: body || '', footer: { text: b ? b.name : 'Annonce générale' } });
+  if (req.body.discord) core.discord(null, { title, description: body || '', footer: { text: b ? b.name : 'Annonce générale' } });
   core.audit(req.user, 'annonce', title, b ? b.name : 'générale');
   res.status(201).json({ id: r.id });
 }));
@@ -57,7 +57,7 @@ router.post('/push/unsubscribe', needAuth, h((req, res) => {
   res.json({ ok: true, devices: push.count(req.user.id) });
 }));
 router.post('/push/test', needAuth, h((req, res) => {
-  const n = push.send(req.user.id, { title: '🔔 Notifications activées', body: 'Tu seras prévenu ici des annonces, des cours et des convocations.', link: '#/notifications' });
+  const n = push.send(req.user.id, { title: 'Notifications activées', body: 'Tu seras prévenu ici des annonces, des cours et des convocations.', link: '#/notifications' });
   res.json({ ok: true, devices: n });
 }));
 
@@ -89,7 +89,11 @@ router.get('/village/now', h((req, res) => {
             FROM events e WHERE e.status = 'termine' ORDER BY e.starts_at DESC LIMIT 8`).filter((e) => eventVisible(e, req.user))
       .map((r) => ({ at: iso(r.at), icon: '巻', text: `Séance « ${r.title} » terminée${r.present ? ` · ${r.present} présent(s)` : ''}`, link: `#/evenements/${r.id}` })),
     ...all('SELECT id, title, link, created_at AS at FROM announcements WHERE battalion_id IS NULL ORDER BY created_at DESC LIMIT 4')
-      .map((r) => ({ at: iso(r.at), icon: '📣', text: r.title, link: r.link || '#/annonces' })),
+      .map((r) => ({ at: iso(r.at), icon: '告', text: r.title, link: r.link || '#/annonces' })),
+    ...all(`SELECT m.at, m.nature, u.id, u.char_name, u.display_name FROM user_masteries m JOIN users u ON u.id = m.user_id ORDER BY m.at DESC LIMIT 5`)
+      .map((r) => ({ at: iso(r.at), icon: '極', text: `${who(r)} devient maître de la nature ${r.nature}`, link: `#/ninjas/${r.id}` })),
+    ...all(`SELECT up.at, p.name, p.color, u.id, u.char_name, u.display_name FROM user_powers up JOIN powers p ON p.id = up.power_id JOIN users u ON u.id = up.user_id
+            ORDER BY up.at DESC LIMIT 5`).map((r) => ({ at: iso(r.at), icon: '技', color: r.color, text: `${who(r)} obtient le pouvoir « ${r.name} »`, link: `#/ninjas/${r.id}` })),
   ].filter((f) => f.at && f.at <= new Date(now + 60e3).toISOString()).sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 10);
   // Sections qui recrutent en ce moment (appels à candidatures ouverts)
   const calls = req.user ? require('./calls').openCalls() : [];

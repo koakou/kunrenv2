@@ -54,6 +54,7 @@ function readOp(body, partial) {
   if (!partial || 'location' in body) f.location = str(body.location, { max: 120 });
   if (!partial || 'objectives' in body) f.objectives = str(body.objectives, { max: 4000 });
   if (!partial || 'target_name' in body) f.target_name = str(body.target_name, { max: 120 });
+  if (!partial || 'rank' in body) f.rank = body.rank ? oneOf(body.rank, getSetting('missionRanks') || [], 'Rang de mission') : null;
   if ('target_status' in body) f.target_status = body.target_status ? oneOf(body.target_status, TARGET, 'Statut de la cible') : null;
   if ('report' in body) f.report = str(body.report, { max: 10000 });
   if ('losses' in body) f.losses = str(body.losses, { max: 2000 });
@@ -83,9 +84,11 @@ router.patch('/operations/:id', needPerm('operation.manage'), h((req, res) => {
     const labels = { en_cours: 'a commencé', terminee: 'est terminée', annulee: 'est annulée', planifiee: 'est replanifiée' };
     core.notify(members, `${o.name} ${labels[f.status]}`, f.status === 'terminee' ? 'Merci pour ton engagement.' : null, `#/operations/${o.id}`);
     if (f.status === 'terminee') for (const m of all("SELECT user_id FROM operation_members WHERE operation_id = ? AND response = 'present'", o.id)) core.addXp(m.user_id, 30);
-    core.discord(null, { title: `⚔ ${o.name} ${labels[f.status]}` });
+    core.discord(null, { title: `${o.name} ${labels[f.status]}` });
   }
   if (f.target_status && f.target_status !== o.target_status) core.notify(members, `Cible : ${f.target_status.replace('_', ' ')}`, o.target_name, `#/operations/${o.id}`);
+  // Une opération née d'un ordre du Conseil tient l'ordre à jour
+  if (f.status && f.status !== o.status && o.order_id) require('./council').syncFromOperation(o.order_id, f.status, req.user);
   core.audit(req.user, 'opération modifiée', o.name, keys.join(', '));
   res.json({ ok: true });
 }));
@@ -108,8 +111,8 @@ function mobilize(opId, battalionIds, actor) {
     }
   });
   const members = all("SELECT user_id FROM operation_members WHERE operation_id = ? AND response = 'en_attente'", opId).map((m) => m.user_id);
-  core.notify(members, `🔴 Mobilisation : ${o.name}`, `${names.join(', ')}${o.starts_at ? ' – ' + new Date(o.starts_at).toLocaleString('fr-FR', { timeZone: process.env.TZ_DISPLAY || 'Europe/Paris' }) : ''}${o.location ? ' – ' + o.location : ''}. Confirme ta présence.`, `#/operations/${opId}`);
-  core.discord(`@here Mobilisation : **${o.name}**`, { title: `🔴 Mobilisation – ${o.name}`, description: `Bataillons : ${names.join(', ')}\n${o.objectives || ''}`, color: 0xb03a2e });
+  core.notify(members, `Mobilisation : ${o.name}`, `${names.join(', ')}${o.starts_at ? ' – ' + new Date(o.starts_at).toLocaleString('fr-FR', { timeZone: process.env.TZ_DISPLAY || 'Europe/Paris' }) : ''}${o.location ? ' – ' + o.location : ''}. Confirme ta présence.`, `#/operations/${opId}`);
+  core.discord(`@here Mobilisation : **${o.name}**`, { title: `Mobilisation – ${o.name}`, description: `Bataillons : ${names.join(', ')}\n${o.objectives || ''}`, color: 0xb03a2e });
   core.audit(actor, 'mobilisation', o.name, names.join(', '));
   return added;
 }
@@ -168,3 +171,4 @@ router.post('/operations/:id/respond', needNinja, h((req, res) => {
 }));
 
 module.exports = router;
+module.exports.mobilize = mobilize;

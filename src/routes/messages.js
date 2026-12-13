@@ -1,5 +1,6 @@
-// Messagerie interne : conversations privées entre ninjas, un salon par pôle et le salon général de l'espace Diplomatie.
-// Le salon d'un pôle est ouvert à ses membres ; le salon général à tous les membres de l'espace.
+// Messagerie interne : conversations privées entre ninjas, un salon par pôle, le salon général de l'espace Diplomatie
+// et le salon du Conseil stratégique.
+// Le salon d'un pôle est ouvert à ses membres ; un salon d'espace à tous ceux qui entrent dans l'espace.
 const router = require('express').Router();
 const { all, get, run, tx } = require('../db');
 const core = require('../core');
@@ -16,7 +17,12 @@ function poleIds(user) {
   if (poles.spaceAccess(user).seeAll) return all('SELECT id FROM poles').map((p) => p.id);
   return (user.poles || []).map((p) => p.id);
 }
-const spaces = (user) => (poles.spaceAccess(user).enter ? ['diplomatie'] : []);
+function spaces(user) {
+  const out = [];
+  if (poles.spaceAccess(user).enter) out.push('diplomatie');
+  if (require('./council').access(user)) out.push('conseil');
+  return out;
+}
 
 /** Conversation + droit d'accès. Lève 404 si l'utilisateur n'y a pas accès. */
 function loadConv(user, id) {
@@ -49,6 +55,7 @@ function unreadCount(user) {
 }
 function participants(c) {
   const sub = c.pole_id ? ['SELECT user_id FROM pole_members WHERE pole_id = ?', c.pole_id]
+    : c.space === 'conseil' ? ['SELECT user_id FROM council_members WHERE ? IS NOT NULL', c.space]
     : c.space ? ['SELECT m.user_id FROM pole_members m JOIN poles p ON p.id = m.pole_id WHERE p.space = ?', c.space]
     : ['SELECT user_id FROM conversation_members WHERE conversation_id = ?', c.id];
   return all(`SELECT u.id, u.char_name, u.display_name, u.avatar, u.grade, u.last_seen_at FROM users u WHERE u.id IN (${sub[0]}) ORDER BY u.char_name`, sub[1]);

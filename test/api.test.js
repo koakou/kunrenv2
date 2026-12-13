@@ -245,8 +245,8 @@ test('catégories sans code : ajout, renommage propagé, remplacement à la supp
   assert.equal((await admin.post('/admin/lists/courseCategories/delete', { value: 'atelier_clan', replace: 'cours' })).status, 200);
   assert.equal((await admin.get('/courses?all=1')).data.find((x) => x.id === c.data.id).category, 'cours');
   // Nouveau type d'opération avec suivi de cible
-  await admin.post('/admin/lists/operationKinds', { label: 'Escorte', icon: '🛡', target: true });
-  const op = await admin.post('/operations', { kind: 'escorte', name: 'Escorte du daimyo', target_name: 'Daimyo' });
+  await admin.post('/admin/lists/operationKinds', { label: 'Protection rapprochée', icon: '護', target: true });
+  const op = await admin.post('/operations', { kind: 'protection_rapprochee', name: 'Escorte du daimyo', target_name: 'Daimyo' });
   assert.equal(op.status, 201, JSON.stringify(op.data));
   assert.equal((await admin.get(`/operations/${op.data.id}`)).data.target_status, 'en_fuite');
   // Renommer un grade met à jour les fiches
@@ -471,7 +471,7 @@ test('casiers de l\'instruction : préparation privée, partage, séance avec d�
   assert.equal((await ctx.v1.post(`/events/${evId}/notify`, { message: 'Salut' })).status, 403);
   assert.equal((await ctx.inst.post(`/events/${evId}/notify`, { message: '' })).status, 400);
   assert.equal((await ctx.inst.post(`/events/${evId}/notify`, { message: 'Rendez-vous au terrain n°3' })).data.sent, 1);
-  assert.ok((await ctx.v1.get('/notifications')).data.some((n) => n.title === '📣 Lecture de terrain' && n.body.includes('terrain n°3')));
+  assert.ok((await ctx.v1.get('/notifications')).data.some((n) => n.title === 'Séance « Lecture de terrain »' && n.body.includes('terrain n°3')));
   // Retirer puis rejoindre un déroulé
   assert.equal((await ctx.inst.post(`/events/${evId}/plan`, { locker_id: null })).data.plan, null);
   assert.equal((await ctx.inst.post(`/events/${evId}/plan`, { locker_id: id })).data.plan.etapes.length, 2);
@@ -628,4 +628,145 @@ test('appels à candidatures : conditions, candidature privée, étude et décis
   assert.ok((await konin.get('/calls')).data.some((c) => c.id === id && !c.open), 'un appel clos reste consultable');
   const { all } = require('../src/db');
   assert.ok(all("SELECT action FROM audit WHERE action IN ('appel publié', 'candidature retenue', 'candidature non retenue')").length >= 3);
+});
+
+test('v1.7 : bataillons rangés par catégorie, nouveaux bataillons et listes', async () => {
+  const bats = (await admin.get('/battalions?all=1')).data;
+  assert.ok(bats.length >= 25, 'beaucoup plus de bataillons');
+  assert.ok(bats.filter((b) => b.seed_key).every((b) => b.category && b.sigle), 'chaque bataillon de départ a une catégorie et un sigle');
+  assert.equal(bats.filter((b) => b.kind === 'base').length, 6);
+  // Catégorie inconnue refusée, catégorie ajoutée dans les listes acceptée
+  assert.equal((await admin.post('/battalions', { name: 'Test catégorie', category: 'Inconnue' })).status, 400);
+  await admin.post('/admin/lists/battalionCategories', { label: 'Réserve' });
+  assert.equal((await admin.post('/battalions', { name: 'Bataillon de réserve', category: 'Réserve', sigle: 'RES' })).status, 201);
+  const lists = (await admin.get('/admin/lists')).data.map((l) => l.key);
+  for (const k of ['battalionCategories', 'courseLevels', 'missionRanks', 'orderKinds']) assert.ok(lists.includes(k), k);
+  // Rang de mission sur une opération
+  assert.equal((await admin.post('/operations', { kind: 'mission', name: 'Rang test', rank: 'Z' })).status, 400);
+  assert.equal((await admin.post('/operations', { kind: 'escorte', name: 'Escorte rang B', rank: 'B' })).status, 201);
+});
+
+test('v1.7 : maîtrises de nature et pouvoirs supplémentaires', async () => {
+  const n = await ninja('maitre1', 'Chunin');
+  // Un simple ninja n'accorde rien
+  assert.equal((await n.post(`/users/${n.id}/masteries`, { nature: 'Katon' })).status, 403);
+  // Maîtrise d'une nature qu'il n'a pas : refusée
+  assert.equal((await admin.post(`/users/${n.id}/masteries`, { nature: 'Raiton' })).status, 400);
+  const m = await admin.post(`/users/${n.id}/masteries`, { nature: 'Katon', technique: 'Mur de flammes' });
+  assert.equal(m.status, 200, JSON.stringify(m.data));
+  assert.equal(m.data.masteries[0].technique, 'Mur de flammes');
+  assert.ok((await n.get('/notifications')).data.some((x) => x.title === 'Maîtrise Katon reconnue'));
+  // Pouvoirs : liste par défaut, condition de nature, notification, filtre du registre
+  const powers = (await admin.get('/powers')).data;
+  for (const name of ['Invocation de l\'aigle', 'Hiraishin', 'Maître du Genjutsu', 'Assassin', 'Pétales', 'Chidori', 'Rasengan', 'Maître du Fûinjutsu']) {
+    assert.ok(powers.some((p) => p.name === name), name);
+  }
+  const chidori = powers.find((p) => p.name === 'Chidori');
+  assert.equal((await admin.post(`/users/${n.id}/powers`, { power_id: chidori.id })).status, 400, 'Chidori demande Raiton');
+  const eagle = powers.find((p) => p.name === 'Invocation de l\'aigle');
+  assert.equal((await admin.post(`/users/${n.id}/powers`, { power_id: eagle.id, note: 'Aigle royal' })).status, 200);
+  const me = (await n.get('/me')).data;
+  assert.equal(me.powers[0].name, 'Invocation de l\'aigle');
+  assert.ok((await n.get('/notifications')).data.some((x) => x.title === 'Nouveau pouvoir : Invocation de l\'aigle'));
+  assert.ok((await admin.get(`/users?power=${eagle.id}`)).data.some((u) => u.id === n.id));
+  assert.ok((await admin.get('/users?mastery=Katon')).data.some((u) => u.id === n.id));
+  assert.ok((await n.get('/village/now')).data.feed.some((f) => f.text.includes('maître de la nature Katon')));
+  // Épreuve de maîtrise : valider le cours rend maître
+  const n2 = await ninja('maitre2', 'Chunin');
+  const course = (await admin.get('/courses')).data.find((c) => c.title === 'Épreuve de maîtrise Katon');
+  assert.equal(course.grants_mastery, 'Katon');
+  const ev = await admin.post('/events', { title: course.title, course_id: course.id, starts_at: new Date(Date.now() + 864e5).toISOString() });
+  await n2.post(`/events/${ev.data.id}/register`);
+  await admin.put(`/events/${ev.data.id}/participants/${n2.id}`, { presence: 'present' });
+  await admin.post(`/events/${ev.data.id}/validate`, { user_ids: [n2.id] });
+  assert.ok((await n2.get('/me')).data.masteries.some((x) => x.nature === 'Katon'));
+  // Administration de la liste
+  const add = await admin.post('/admin/powers', { name: 'Invocation du loup', kind: 'Invocation' });
+  assert.equal(add.status, 201);
+  assert.equal((await admin.del(`/admin/powers/${eagle.id}`, {})).status, 409, 'détenu : suppression à confirmer');
+  ctx.maitre = n;
+});
+
+test('v1.7 : Conseil stratégique, ordres de mission vers bataillons et instructeurs', async () => {
+  const n = ctx.maitre;
+  const conseiller = await ninja('conseiller1', 'Jonin');
+  // Hors du Conseil : pas d'accès
+  assert.equal((await conseiller.get('/council')).status, 403);
+  assert.equal((await admin.put('/council/members', { user_id: conseiller.id, rank: 'conseiller', title: 'Stratège' })).status, 200);
+  const ov = await conseiller.get('/council');
+  assert.equal(ov.status, 200);
+  assert.ok(ov.data.access.order && !ov.data.access.manage);
+  assert.ok(ov.data.battalions.length >= 25);
+  // Ordre adressé au bataillon du ninja dont le chef est nommé
+  const myBat = (await n.get('/me')).data.battalions.find((b) => b.kind === 'base');
+  const chief = await ninja('chefordre', 'Jonin');
+  await admin.patch(`/battalions/${myBat.id}`, { chief_id: chief.id });
+  assert.equal((await conseiller.post('/council/orders', { title: 'Sans destinataire', issue: true })).status, 400);
+  const draft = await conseiller.post('/council/orders', { title: 'Patrouille à la frontière nord', kind: 'mission', priority: 'haute', rank: 'C', battalion_ids: [myBat.id], objective: 'Repérer les mouvements ennemis' });
+  assert.equal(draft.status, 201, JSON.stringify(draft.data));
+  // Brouillon invisible des destinataires
+  assert.equal((await chief.get(`/council/orders/${draft.data.id}`)).status, 404);
+  const iss = await conseiller.post(`/council/orders/${draft.data.id}/issue`);
+  assert.ok(/^ODM-\d{4}-\d{3}$/.test(iss.data.ref));
+  // Le chef répond de l'ordre, le membre est informé
+  assert.ok((await chief.get('/notifications')).data.some((x) => x.title.includes('Ordre du Conseil')));
+  assert.equal((await chief.get('/meta')).data.me.orders, 1);
+  const seen = await n.get(`/council/orders/${draft.data.id}`);
+  assert.equal(seen.data.relation, 'informed');
+  assert.equal((await n.post(`/council/orders/${draft.data.id}/status`, { status: 'accuse' })).status, 403);
+  assert.equal((await chief.post(`/council/orders/${draft.data.id}/status`, { status: 'accuse' })).status, 200);
+  assert.equal((await chief.post(`/council/orders/${draft.data.id}/status`, { status: 'annule' })).status, 403, 'seul le Conseil annule');
+  assert.ok((await conseiller.get('/notifications')).data.some((x) => x.title.includes('Réception accusée')));
+  // Ordre visible sur la page du bataillon
+  assert.ok((await n.get(`/battalions/${myBat.id}`)).data.orders.some((o) => o.id === draft.data.id));
+  // Le Conseil en fait une opération : bataillon mobilisé, ordre en cours, puis accompli à la fin de l'opération
+  const op = await conseiller.post(`/council/orders/${draft.data.id}/operation`, {});
+  assert.equal(op.status, 201, JSON.stringify(op.data));
+  assert.ok(op.data.mobilized >= 2);
+  assert.equal((await chief.get(`/council/orders/${draft.data.id}`)).data.status, 'en_cours');
+  await admin.patch(`/operations/${op.data.id}`, { status: 'terminee' });
+  const done = (await chief.get(`/council/orders/${draft.data.id}`)).data;
+  assert.equal(done.status, 'accompli');
+  await chief.post(`/council/orders/${draft.data.id}/log`, { kind: 'rapport', text: 'Aucun mouvement ennemi repéré.' });
+  assert.equal((await conseiller.get(`/council/orders/${draft.data.id}`)).data.report, 'Aucun mouvement ennemi repéré.');
+  // Ordre d'instruction adressé à tous les instructeurs, qui y répondent par une séance
+  const inst = await ninja('instordre', 'Chunin');
+  await admin.put(`/users/${inst.id}/roles`, { roles: ['ninja', 'instructeur'] });
+  const o2 = await conseiller.post('/council/orders', { title: 'Former les Genin au pistage', kind: 'instruction', to_instructors: true, issue: true });
+  assert.ok((await inst.get('/council/orders')).data.some((o) => o.id === o2.data.id));
+  const ev = await inst.post('/events', { title: 'Pistage pour Genin', starts_at: new Date(Date.now() + 2 * 864e5).toISOString(), order_id: o2.data.id });
+  assert.equal(ev.status, 201);
+  const o2d = (await inst.get(`/council/orders/${o2.data.id}`)).data;
+  assert.equal(o2d.event_id, ev.data.id); assert.equal(o2d.status, 'en_cours');
+  // Réunions et votes
+  const meet = await conseiller.post('/council/meetings', { title: 'Point mensuel', starts_at: new Date(Date.now() + 864e5).toISOString(), agenda: 'Bilan des ordres' });
+  assert.equal(meet.status, 201);
+  assert.equal((await conseiller.post(`/council/meetings/${meet.data.id}/presence`, { response: 'present' })).status, 200);
+  const prop = await conseiller.post('/council/proposals', { title: 'Rotation mensuelle des bataillons de base' });
+  assert.equal((await conseiller.post(`/council/proposals/${prop.data.id}/vote`, { vote: 'pour' })).status, 200);
+  assert.equal((await conseiller.post(`/council/proposals/${prop.data.id}/close`, { decision: 'majorite' })).status, 403, 'la présidence clôt');
+  const closed = await admin.post(`/council/proposals/${prop.data.id}/close`, { decision: 'majorite' });
+  assert.equal(closed.data.status, 'adoptee');
+  // Salon du Conseil dans la messagerie
+  const inbox = (await conseiller.get('/messages')).data;
+  assert.ok(inbox.some((c) => c.space === 'conseil'));
+  assert.ok(!(await n.get('/messages')).data.some((c) => c.space === 'conseil'));
+});
+
+test('v1.7 : classement automatique des rôles Discord par leur nom', () => {
+  const { suggest, applyRoles } = require('../src/discord/sync');
+  const { setSetting } = require('../src/db');
+  const s = suggest([
+    { id: '101', name: 'Chunin' }, { id: '102', name: '🔥 Katon' }, { id: '103', name: 'Clan Uchiha' },
+    { id: '104', name: 'Maître Katon' }, { id: '105', name: 'Hiraishin' }, { id: '106', name: 'Conseil Stratégique' }, { id: '107', name: 'Joueurs' },
+  ]);
+  const by = Object.fromEntries(s.map((x) => [x.id, x]));
+  assert.equal(by['101'].type, 'grade'); assert.equal(by['102'].type, 'chakra'); assert.equal(by['103'].type, 'clan');
+  assert.equal(by['104'].type, 'maitrise'); assert.equal(by['105'].type, 'pouvoir'); assert.equal(by['106'].type, 'conseil');
+  assert.ok(!by['107'], 'un rôle sans rapport n\'est pas classé');
+  // Appliquer : le ninja devient maître Katon et reçoit Hiraishin
+  setSetting('discordRoleMap', s.map(({ id, type, value }) => ({ id, type, value })));
+  const changes = applyRoles(ctx.v1.id, ['104', '105']);
+  assert.ok(changes.some((c) => c.startsWith('Maîtrise')) && changes.some((c) => c.startsWith('Pouvoir')), changes.join(', '));
+  setSetting('discordRoleMap', []);
 });

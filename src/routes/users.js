@@ -6,7 +6,7 @@ const core = require('../core');
 const { ROLES, PERMS } = require('../perms');
 const { h, needAuth, needNinja, needPerm, str, int, HttpError } = require('../http');
 
-const PUBLIC_SETTINGS = ['siteName', 'siteKanji', 'village', 'grades', 'chakraNatures', 'specialties', 'paths', 'secondNatureMinGrade', 'evalScale', 'kage', 'treasuryCategories', 'discordDM', 'courseCategories', 'operationKinds', 'allowSelfRegister', 'maintenance', 'maintenanceMessage', 'welcomeText', 'testCorrector', 'maxSpecialPerNinja'];
+const PUBLIC_SETTINGS = ['battalionCategories', 'orderKinds', 'missionRanks', 'courseLevels', 'siteName', 'siteKanji', 'village', 'grades', 'chakraNatures', 'specialties', 'paths', 'secondNatureMinGrade', 'evalScale', 'kage', 'treasuryCategories', 'discordDM', 'courseCategories', 'operationKinds', 'allowSelfRegister', 'maintenance', 'maintenanceMessage', 'welcomeText', 'testCorrector', 'maxSpecialPerNinja'];
 
 router.get('/meta', (req, res) => {
   const s = allSettings();
@@ -19,6 +19,8 @@ router.get('/meta', (req, res) => {
     locker: require('./lockers').canUse(req.user, 'kunren'),
     push: require('../push').count(req.user.id),
     calls: require('./calls').toRead(req.user),
+    council: require('./council').access(req.user),
+    orders: require('./council').pendingOrders(req.user),
   } : null;
   // Annonce flash en cours (bandeau en haut du site) : générale, ou d'un bataillon du joueur
   const flash = get(`SELECT a.id, a.title, a.body, a.battalion_id, a.link, b.name AS battalion FROM announcements a LEFT JOIN battalions b ON b.id = a.battalion_id
@@ -55,6 +57,8 @@ function fullProfile(id, viewer) {
     assignments: all(`SELECT a.*, b.name AS battalion, b.visibility FROM assignments a JOIN battalions b ON b.id = a.battalion_id WHERE a.user_id = ? ORDER BY a.start_at DESC`, u.id)
       .filter((a) => a.visibility !== 'staff' || self || staff),
     squads: all('SELECT s.id, s.name FROM squad_members m JOIN squads s ON s.id = m.squad_id WHERE m.user_id = ?', u.id),
+    ...require('./powers').ofUser(u.id),
+    council: get('SELECT rank, title FROM council_members WHERE user_id = ?', u.id) || null,
   };
   if (staff) {
     out.notes = all('SELECT n.*, a.char_name AS author FROM staff_notes n LEFT JOIN users a ON a.id = n.author_id WHERE n.user_id = ? ORDER BY n.created_at DESC', u.id);
@@ -164,12 +168,16 @@ router.get('/users', needNinja, h((req, res) => {
   if (req.query.chakra) { where.push('u.chakra LIKE ?'); params.push(`%"${req.query.chakra}"%`); }
   if (req.query.clan) { where.push('u.clan_id = ?'); params.push(Number(req.query.clan)); }
   if (req.query.family) { where.push('u.family_id = ?'); params.push(Number(req.query.family)); }
+  if (req.query.mastery) { where.push('EXISTS (SELECT 1 FROM user_masteries m WHERE m.user_id = u.id AND m.nature = ?)'); params.push(String(req.query.mastery)); }
+  if (req.query.power) { where.push('EXISTS (SELECT 1 FROM user_powers p WHERE p.user_id = u.id AND p.power_id = ?)'); params.push(Number(req.query.power)); }
   if (req.query.unassigned) where.push("NOT EXISTS (SELECT 1 FROM assignments a JOIN battalions b ON b.id = a.battalion_id WHERE a.user_id = u.id AND a.end_at IS NULL AND b.kind = 'base') AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id)");
   const rows = all(`SELECT u.id, u.display_name, u.char_name, u.username, u.avatar, u.grade, u.xp, u.status, u.chakra, u.specialties, u.created_at, u.last_login, c.name AS clan, f.name AS family,
                     (SELECT GROUP_CONCAT(role) FROM user_roles r WHERE r.user_id = u.id) AS roles,
+                    (SELECT json_group_array(m.nature) FROM user_masteries m WHERE m.user_id = u.id) AS masteries,
+                    (SELECT COUNT(*) FROM user_powers p WHERE p.user_id = u.id) AS power_count,
                     (SELECT GROUP_CONCAT(b.name, ' · ') FROM assignments a JOIN battalions b ON b.id = a.battalion_id WHERE a.user_id = u.id AND a.end_at IS NULL AND (b.visibility != 'staff' OR ?)) AS battalions
                     FROM users u LEFT JOIN clans c ON c.id = u.clan_id LEFT JOIN families f ON f.id = u.family_id WHERE ${where.join(' AND ')} ORDER BY u.char_name COLLATE NOCASE LIMIT 500`, staffView, ...params);
-  res.json(rows.map((r) => ({ ...r, chakra: core.parse(r.chakra, []), specialties: core.parse(r.specialties, []), roles: r.roles ? r.roles.split(',') : [], username: staffView ? r.username : undefined })));
+  res.json(rows.map((r) => ({ ...r, chakra: core.parse(r.chakra, []), specialties: core.parse(r.specialties, []), masteries: core.parse(r.masteries, []), roles: r.roles ? r.roles.split(',') : [], username: staffView ? r.username : undefined })));
 }));
 
 router.get('/users/:id', needAuth, h((req, res) => res.json(fullProfile(Number(req.params.id), req.user))));

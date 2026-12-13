@@ -1,11 +1,11 @@
 // Rôles Discord → fiche Kunren. Règles partagées par la connexion Discord, le bot (en direct) et la commande /sync.
 // Deux sources de correspondances, cumulées : la page Administration › Rôles Discord (réglage discordRoleMap)
-// et la variable ROLE_MAP=idRole:type:valeur,… (types : role, grade, chakra, battalion, clan, famille, pole).
+// et la variable ROLE_MAP=idRole:type:valeur,… (types : role, grade, chakra, maitrise, pouvoir, battalion, clan, famille, pole, conseil).
 const { all, get, run, getSetting } = require('../db');
 const core = require('../core');
 const { ROLES } = require('../perms');
 
-const TYPES = ['role', 'grade', 'chakra', 'battalion', 'clan', 'famille', 'pole'];
+const TYPES = ['role', 'grade', 'chakra', 'maitrise', 'pouvoir', 'battalion', 'clan', 'famille', 'pole', 'conseil'];
 
 function roleMap() {
   const env = (process.env.ROLE_MAP || '').split(',').map((s) => s.trim()).filter(Boolean).map((s) => {
@@ -64,6 +64,25 @@ function applyRoles(userId, roleIds, { removed = [], authoritative = false, sour
   const before = chakra.size;
   for (const m of matched.filter((x) => x.type === 'chakra')) if (!chakra.has(m.value)) { chakra.add(m.value); changes.push(`Nature : ${m.value}`); }
   if (chakra.size !== before) run('UPDATE users SET chakra = ? WHERE id = ?', JSON.stringify([...chakra]), user.id);
+  // Maîtrise d'une nature (la nature est ajoutée si besoin) et pouvoirs supplémentaires
+  for (const m of matched.filter((x) => x.type === 'maitrise')) {
+    if (!(getSetting('chakraNatures') || []).includes(m.value)) continue;
+    if (!core.loadUser(user.id).chakra.includes(m.value)) {
+      const list = [...new Set([...core.loadUser(user.id).chakra, m.value])];
+      run('UPDATE users SET chakra = ? WHERE id = ?', JSON.stringify(list), user.id);
+    }
+    try { if (require('../routes/powers').grantMastery(user.id, m.value, { source: source })) changes.push(`Maîtrise : ${m.value}`); } catch { /* ignoré */ }
+  }
+  for (const m of matched.filter((x) => x.type === 'pouvoir')) {
+    const p = byIdOrName('powers', m.value);
+    try { if (p && require('../routes/powers').grantPower(user.id, p.id, { source, force: true })) changes.push(`Pouvoir : ${p.name}`); } catch { /* ignoré */ }
+  }
+  // Conseil stratégique : entrée avec le rang indiqué (jamais retirée automatiquement)
+  const councilM = matched.find((x) => x.type === 'conseil');
+  if (councilM && !get('SELECT 1 AS x FROM council_members WHERE user_id = ?', user.id)) {
+    run('INSERT INTO council_members(user_id, rank) VALUES (?, ?)', user.id, ['president', 'conseiller', 'observateur'].includes(councilM.value) ? councilM.value : 'conseiller');
+    changes.push('Conseil stratégique');
+  }
   // Clan et famille
   const clanM = matched.find((x) => x.type === 'clan');
   const clan = clanM && byIdOrName('clans', clanM.value);
@@ -122,4 +141,50 @@ function applyRoles(userId, roleIds, { removed = [], authoritative = false, sour
   return changes;
 }
 
-module.exports = { TYPES, roleMap, byIdOrName, applyRoles };
+// ── Classement automatique ──────────────────────────────────────────────────
+// Propose une correspondance pour chaque rôle du serveur dont le nom ressemble à un élément du site
+// (grade, nature, clan, famille, bataillon, pouvoir, rôle du site…). Rien n'est enregistré : l'administration
+// relit la proposition, la corrige si besoin, puis l'enregistre.
+const norm = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  .replace(/^(clan|famille|bataillon|grade|role|pole)\s+(du |de la |des |de |d')?/, '').replace(/[^a-z0-9]+/g, ' ').trim();
+
+function candidates() {
+  const out = [];
+  const push = (type, value, ...names) => names.filter(Boolean).forEach((n) => out.push({ type, value: String(value), key: norm(n), label: n }));
+  for (const r of ROLES) push('role', r.key, r.label, r.key);
+  for (const g of getSetting('grades') || []) push('grade', g, g);
+  for (const n of getSetting('chakraNatures') || []) {
+    push('chakra', n, n);
+    push('maitrise', n, `Maître ${n}`, `Maîtrise ${n}`, `Maitre ${n}`);
+  }
+  for (const c of all('SELECT id, name FROM clans')) push('clan', c.id, c.name);
+  for (const f of all('SELECT id, name FROM families')) push('famille', f.id, f.name);
+  for (const b of all("SELECT id, name, sigle, nickname FROM battalions WHERE status = 'actif'")) push('battalion', b.id, b.name, b.nickname);
+  for (const p of all('SELECT id, name FROM powers WHERE active = 1')) push('pouvoir', p.id, p.name);
+  for (const p of all('SELECT key, name FROM poles')) push('pole', p.key, p.name);
+  push('conseil', 'conseiller', 'Conseil stratégique', 'Conseil stratégique militaire', 'Conseiller', 'Conseil');
+  return out.filter((c) => c.key);
+}
+
+/**
+ * @param {{id: string, name: string}[]} guildRoles rôles du serveur
+ * @returns {{id, label, type, value, match}[]} propositions pour les rôles pas encore reliés
+ */
+function suggest(guildRoles) {
+  const known = new Set((getSetting('discordRoleMap') || []).map((m) => String(m.id)));
+  const cands = candidates();
+  const out = [];
+  for (const r of guildRoles || []) {
+    if (known.has(String(r.id))) continue;
+    const key = norm(r.name);
+    if (!key) continue;
+    // 1) nom identique ; 2) le nom du rôle contient l'élément en entier (ex. « 🔥 Katon » ou « Clan Uchiha »)
+    const exact = cands.find((c) => c.key === key);
+    const partial = exact ? null : cands.filter((c) => c.key.length >= 4 && new RegExp(`(^| )${c.key}( |$)`).test(key)).sort((a, b) => b.key.length - a.key.length)[0];
+    const c = exact || partial;
+    if (c) out.push({ id: String(r.id), label: r.name, type: c.type, value: c.value, match: exact ? 'exact' : 'proche' });
+  }
+  return out;
+}
+
+module.exports = { TYPES, roleMap, byIdOrName, applyRoles, suggest };

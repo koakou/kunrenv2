@@ -92,6 +92,8 @@ app.use('/api', require('./src/routes/poles'));
 app.use('/api', require('./src/routes/messages'));
 app.use('/api', require('./src/routes/lockers'));
 app.use('/api', require('./src/routes/calls'));
+app.use('/api', require('./src/routes/powers'));
+app.use('/api', require('./src/routes/council'));
 app.use('/api/admin', require('./src/routes/admin'));
 app.get('/calendar/:token.ics', require('./src/routes/events').ics);
 app.get('/healthz', (req, res) => res.json({ ok: true }));

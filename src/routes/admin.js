@@ -5,7 +5,7 @@ const router = require('express').Router();
 const { all, get, run, allSettings, getSetting, setSetting, DEFAULT_SETTINGS, DB_FILE } = require('../db');
 const core = require('../core');
 const lists = require('../lists');
-const { ROLES, PERMS } = require('../perms');
+const { ROLES, PERMS, PERM_GROUPS } = require('../perms');
 const { h, needPerm, str, int, HttpError } = require('../http');
 
 // ── Réglages ───────────────────────────────────────────────────────────────
@@ -66,7 +66,7 @@ router.put('/lists/:name/order', needPerm('admin.site'), h((req, res) => { lists
 router.get('/permissions', needPerm('admin.site'), h((req, res) => {
   const matrix = {};
   for (const r of ROLES) matrix[r.key] = all('SELECT perm FROM role_permissions WHERE role = ?', r.key).map((x) => x.perm);
-  res.json({ roles: ROLES, perms: PERMS, matrix });
+  res.json({ roles: ROLES, perms: PERMS, groups: PERM_GROUPS.map(([title, perms]) => ({ title, perms: Object.keys(perms) })), matrix });
 }));
 router.put('/permissions', needPerm('admin.site'), h((req, res) => {
   const matrix = req.body.matrix || {};
@@ -115,7 +115,7 @@ router.delete('/families/:id', needPerm('user.manage'), h((req, res) => {
 }));
 
 // ── Rôles Discord → site (détection automatique à la connexion Discord) ────
-const ROLE_TYPES = ['role', 'grade', 'chakra', 'battalion', 'clan', 'famille', 'pole'];
+const ROLE_TYPES = require('../discord/sync').TYPES;
 router.get('/discord-roles', needPerm('admin.site'), h((req, res) => {
   const bot = require('../discord/bot');
   res.json({
@@ -126,7 +126,19 @@ router.get('/discord-roles', needPerm('admin.site'), h((req, res) => {
     guild: !!process.env.DISCORD_GUILD_ID, discord: !!(process.env.DISCORD_CLIENT_ID && process.env.DISCORD_CLIENT_SECRET),
     battalions: all("SELECT id, name FROM battalions WHERE status = 'actif' ORDER BY name"),
     poles: all('SELECT key, name, space FROM poles ORDER BY position, name'),
+    powers: all('SELECT id, name FROM powers WHERE active = 1 ORDER BY position, name'),
+    env_vars: {
+      DISCORD_CLIENT_ID: !!process.env.DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET: !!process.env.DISCORD_CLIENT_SECRET,
+      DISCORD_GUILD_ID: !!process.env.DISCORD_GUILD_ID, DISCORD_BOT_TOKEN: !!process.env.DISCORD_BOT_TOKEN, BASE_URL: !!process.env.BASE_URL,
+    },
+    redirect: `${process.env.BASE_URL || `${req.protocol}://${req.get('host')}`}/api/auth/discord/callback`,
   });
+}));
+// Classement automatique : propositions de correspondances d'après les noms des rôles du serveur (rien n'est enregistré ici)
+router.get('/discord-roles/suggest', needPerm('admin.site'), h((req, res) => {
+  const roles = require('../discord/bot').guildRoles();
+  if (!roles.length) throw new HttpError(409, 'Le bot doit être connecté pour lire les rôles du serveur');
+  res.json(require('../discord/sync').suggest(roles));
 }));
 router.put('/discord-roles', needPerm('admin.site'), h((req, res) => {
   const list = Array.isArray(req.body.map) ? req.body.map : [];
