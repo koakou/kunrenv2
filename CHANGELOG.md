@@ -1,5 +1,20 @@
 # Journal des versions
 
+## 1.7.0 – décembre 2026
+- **Conseil stratégique** (`#/conseil`, réservé à ses membres) : lieu de rencontre et de commandement.
+  - Vue d'ensemble : ordres en cours, réunions à venir, votes ouverts, tableau des bataillons (effectif, ordres actifs), salon de discussion du Conseil.
+  - **Ordres de mission** (référence `ODM-AAAA-NNN`) : type (mission, entraînement, instruction, renseignement, défense, logistique), rang D à S, priorité, échéance, bataillons visés, personnes nommées, corps des instructeurs, ordre confidentiel. Brouillon puis émission, avec notifications.
+  - Les destinataires (chefs des bataillons visés, personnes nommées, instructeurs) accusent réception, passent l'ordre en cours, rendent compte (rapport) ou signalent un échec motivé. Un ordre peut lancer directement une **opération** (bataillons mobilisés) ou une **séance** de cours ; leur fin met l'ordre à jour.
+  - Menu « Ordres de mission » dans l'encadrement, avec le nombre d'ordres qui attendent une réponse. La fiche d'un bataillon montre les ordres du Conseil qui le concernent.
+  - **Réunions** (ordre du jour, présences, compte rendu), **votes** (pour, contre, abstention, clôture par le président) et **membres** (président, conseiller, observateur).
+- **Bataillons** : 29 bataillons par défaut (6 de base, 5 de nature, soutien, combat, renseignement, techniques avancées), chacun avec un sigle, un surnom et une catégorie. Les bataillons existants sont renommés et classés sans perte de membres. Liste filtrable par catégorie, dans le site comme dans l'administration.
+- **Maîtrise de nature** : un ninja peut être reconnu maître d'une de ses natures (Katon, Raiton, Fûton…), ce qui lui donne une technique supplémentaire. Elle s'accorde depuis le livret, en réussissant une « Épreuve de maîtrise » ou via un rôle Discord, et le ninja est prévenu.
+- **Pouvoirs supplémentaires** : invocation de l'aigle, Hiraishin, maître du Genjutsu, assassin, pétales, Chidori, Rasengan, maître du Fûinjutsu. Liste modifiable (Administration › Pouvoirs), conditions de nature ou de grade, notification au ninja, filtre dans le registre.
+- **Administration** : sections regroupées (Pilotage, Effectifs, Univers du RP, Site), toutes visibles même sur petit écran. Droits classés par domaine. Réglages renommés plus clairement.
+- **Bot Discord** : guide d'activation pas à pas qui se coche tout seul, et bouton « Classer automatiquement » qui propose la correspondance de chaque rôle du serveur (grade, nature, maîtrise, pouvoir, bataillon, clan, Conseil…). Nouveaux types de rôles : maîtrise, pouvoir, conseil.
+- **Cours** : 13 cours ajoutés au catalogue, niveaux (initiation à expert), épreuves de maîtrise. **Missions** : rang D à S, nouveaux types (escorte, reconnaissance, infiltration, défense, sauvetage).
+- Emojis remplacés par des kanji ou des icônes cohérentes, textes uniformisés et références directes à l'œuvre d'origine réduites. Code mis en forme (Prettier) et commenté pour la relecture du staff.
+
 ## 1.6.0 – décembre 2026
 - **Appels à candidatures** (`#/appels`, menu « On recrute ») : une section du village (conseil, unité, pôle…) publie une annonce avec ses conditions (grade minimum, places, date limite, conditions libres) et ses questions.
   - Les ninjas qui remplissent le grade sont prévenus (site, téléphone, Discord), avec un bandeau en haut du site et une annonce Discord au choix.

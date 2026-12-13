@@ -23,7 +23,8 @@ app.use((req, res, next) => {
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'DENY',
     'Referrer-Policy': 'same-origin',
-    'Content-Security-Policy': "default-src 'self'; img-src 'self' data: https://cdn.discordapp.com; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'",
+    'Content-Security-Policy':
+      "default-src 'self'; img-src 'self' data: https://cdn.discordapp.com; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'",
   });
   next();
 });
@@ -36,13 +37,20 @@ function rateLimit(max, windowMs) {
     const key = clientIp(req) + req.baseUrl + max;
     const now = Date.now();
     const e = hits.get(key) || { n: 0, t: now };
-    if (now - e.t > windowMs) { e.n = 0; e.t = now; }
-    e.n++; hits.set(key, e);
+    if (now - e.t > windowMs) {
+      e.n = 0;
+      e.t = now;
+    }
+    e.n++;
+    hits.set(key, e);
     if (e.n > max) return res.status(429).json({ error: 'Trop de requêtes, réessaie dans un instant.' });
     next();
   };
 }
-setInterval(() => { const now = Date.now(); for (const [k, v] of hits) if (now - v.t > 600000) hits.delete(k); }, 600000).unref();
+setInterval(() => {
+  const now = Date.now();
+  for (const [k, v] of hits) if (now - v.t > 600000) hits.delete(k);
+}, 600000).unref();
 
 // Session depuis le cookie
 function cookies(req) {
@@ -58,7 +66,11 @@ app.use((req, res, next) => {
   req.user = core.sessionUser(req.cookies.kunren_session);
   if (req.user && req.user.status === 'suspendu' && !req.path.startsWith('/api/auth')) req.user = null;
   // Activité en temps réel : on note la dernière action (au plus une écriture par minute et par compte)
-  if (req.user && req.path.startsWith('/api') && (!req.user.last_seen_at || Date.now() - Date.parse(req.user.last_seen_at.replace(' ', 'T') + 'Z') > 60000)) {
+  if (
+    req.user &&
+    req.path.startsWith('/api') &&
+    (!req.user.last_seen_at || Date.now() - Date.parse(req.user.last_seen_at.replace(' ', 'T') + 'Z') > 60000)
+  ) {
     run("UPDATE users SET last_seen_at = datetime('now') WHERE id = ?", req.user.id);
   }
   next();
@@ -73,7 +85,12 @@ app.use('/api', (req, res, next) => {
 
 // Mode maintenance (les admins passent)
 app.use('/api', (req, res, next) => {
-  if (getSetting('maintenance') && !(req.user && req.user.roles.includes('admin')) && !req.path.startsWith('/auth') && req.path !== '/meta') {
+  if (
+    getSetting('maintenance') &&
+    !(req.user && req.user.roles.includes('admin')) &&
+    !req.path.startsWith('/auth') &&
+    req.path !== '/meta'
+  ) {
     return res.status(503).json({ error: getSetting('maintenanceMessage'), maintenance: true });
   }
   next();
@@ -92,16 +109,24 @@ app.use('/api', require('./src/routes/poles'));
 app.use('/api', require('./src/routes/messages'));
 app.use('/api', require('./src/routes/lockers'));
 app.use('/api', require('./src/routes/calls'));
+app.use('/api', require('./src/routes/powers'));
+app.use('/api', require('./src/routes/council'));
 app.use('/api/admin', require('./src/routes/admin'));
 app.get('/calendar/:token.ics', require('./src/routes/events').ics);
 app.get('/healthz', (req, res) => res.json({ ok: true }));
 
 app.use('/api', (req, res) => res.status(404).json({ error: 'Route inconnue' }));
-app.use(express.static(path.join(__dirname, 'public'), { index: 'index.html', maxAge: process.env.NODE_ENV === 'production' ? '1h' : 0 }));
+app.use(
+  express.static(path.join(__dirname, 'public'), {
+    index: 'index.html',
+    maxAge: process.env.NODE_ENV === 'production' ? '1h' : 0,
+  }),
+);
 app.get('*', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 
 // Erreurs
-app.use((err, req, res, next) => { // eslint-disable-line no-unused-vars
+app.use((err, req, res, next) => {
+  // eslint-disable-line no-unused-vars
   const status = err.status || (err.type === 'entity.parse.failed' ? 400 : 500);
   if (status >= 500) console.error(err);
   res.status(status).json({ error: status >= 500 ? 'Erreur interne' : err.message });
@@ -114,7 +139,13 @@ const PORT = Number(process.env.PORT) || 3000;
 if (require.main === module) {
   app.listen(PORT, () => console.log(`Kunren prêt sur ${process.env.BASE_URL || 'http://localhost:' + PORT}`));
   // Bot Discord facultatif (DISCORD_BOT_TOKEN + DISCORD_GUILD_ID) : une panne du bot n'arrête jamais le site.
-  require('./src/discord/bot').start().catch((e) => console.error('[discord]', e.message));
-  process.on('SIGTERM', () => { require('./src/discord/bot').stop().finally(() => process.exit(0)); });
+  require('./src/discord/bot')
+    .start()
+    .catch((e) => console.error('[discord]', e.message));
+  process.on('SIGTERM', () => {
+    require('./src/discord/bot')
+      .stop()
+      .finally(() => process.exit(0));
+  });
 }
 module.exports = app;

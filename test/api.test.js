@@ -13,7 +13,15 @@ const cfg = require('../config');
 
 let base;
 let server;
-test.before(() => new Promise((resolve) => { server = app.listen(0, () => { base = `http://127.0.0.1:${server.address().port}`; resolve(); }); }));
+test.before(
+  () =>
+    new Promise((resolve) => {
+      server = app.listen(0, () => {
+        base = `http://127.0.0.1:${server.address().port}`;
+        resolve();
+      });
+    }),
+);
 test.after(() => server.close());
 
 /** Petit client HTTP qui garde son cookie de session. */
@@ -22,17 +30,29 @@ function client() {
   const call = async (method, path, body, { csrf = true } = {}) => {
     const res = await fetch(base + '/api' + path, {
       method,
-      headers: { ...(cookie ? { cookie } : {}), ...(csrf ? { 'X-Requested-With': 'kunren' } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      headers: {
+        ...(cookie ? { cookie } : {}),
+        ...(csrf ? { 'X-Requested-With': 'kunren' } : {}),
+        ...(body ? { 'Content-Type': 'application/json' } : {}),
+      },
       body: body ? JSON.stringify(body) : undefined,
     });
     const set = res.headers.get('set-cookie');
     if (set) cookie = set.split(';')[0];
-    let data = null; try { data = await res.json(); } catch { /* vide */ }
+    let data = null;
+    try {
+      data = await res.json();
+    } catch {
+      /* vide */
+    }
     return { status: res.status, data };
   };
   return {
-    get: (p) => call('GET', p), post: (p, b, o) => call('POST', p, b || {}, o), patch: (p, b) => call('PATCH', p, b),
-    put: (p, b) => call('PUT', p, b), del: (p, b) => call('DELETE', p, b),
+    get: (p) => call('GET', p),
+    post: (p, b, o) => call('POST', p, b || {}, o),
+    patch: (p, b) => call('PATCH', p, b),
+    put: (p, b) => call('PUT', p, b),
+    del: (p, b) => call('DELETE', p, b),
   };
 }
 async function register(name) {
@@ -56,13 +76,18 @@ test('connexion admin et protection CSRF', async () => {
   assert.equal(noCsrf.status, 403);
 });
 
-test('un visiteur crée un compte, voit les cours et s\'inscrit', async () => {
+test("un visiteur crée un compte, voit les cours et s'inscrit", async () => {
   ctx.v1 = await register('visiteur1');
   const courses = await ctx.v1.get('/courses');
   assert.equal(courses.status, 200);
   assert.ok(courses.data.length > 0);
   const course = courses.data.find((c) => c.title.startsWith('Contrôle du chakra'));
-  const ev = await admin.post('/events', { title: 'Contrôle du chakra', course_id: course.id, starts_at: new Date(Date.now() + 864e5).toISOString(), capacity: 1 });
+  const ev = await admin.post('/events', {
+    title: 'Contrôle du chakra',
+    course_id: course.id,
+    starts_at: new Date(Date.now() + 864e5).toISOString(),
+    capacity: 1,
+  });
   assert.equal(ev.status, 201);
   ctx.eventId = ev.data.id;
   const r = await ctx.v1.post(`/events/${ctx.eventId}/register`);
@@ -73,7 +98,7 @@ test('un visiteur crée un compte, voit les cours et s\'inscrit', async () => {
   assert.equal((await ctx.v1.get('/operations')).status, 403);
 });
 
-test('liste d\'attente : la place libérée profite au suivant', async () => {
+test("liste d'attente : la place libérée profite au suivant", async () => {
   ctx.v2 = await register('visiteur2');
   const r = await ctx.v2.post(`/events/${ctx.eventId}/register`);
   assert.equal(r.data.status, 'attente');
@@ -112,9 +137,15 @@ test('fiche validée : affectation automatique équilibrée, puis déplacement p
   const mv = await admin.post(`/battalions/${target.id}/members`, { user_id: ctx.v1.id, reason: 'Test' });
   assert.equal(mv.status, 201);
   const after = await ctx.v1.get('/me');
-  assert.deepEqual(after.data.battalions.filter((b) => b.kind === 'base').map((b) => b.id), [target.id]);
+  assert.deepEqual(
+    after.data.battalions.filter((b) => b.kind === 'base').map((b) => b.id),
+    [target.id],
+  );
   const notifs = await ctx.v1.get('/notifications');
-  assert.ok(notifs.data.some((n) => n.title.includes(target.name)), 'le ninja est notifié');
+  assert.ok(
+    notifs.data.some((n) => n.title.includes(target.name)),
+    'le ninja est notifié',
+  );
 });
 
 test('chaque rôle ne voit que son panel', async () => {
@@ -122,7 +153,7 @@ test('chaque rôle ne voit que son panel', async () => {
   assert.equal((await ctx.v1.get('/admin/audit')).status, 403);
   assert.equal((await ctx.v1.post('/operations', { name: 'x' })).status, 403);
   assert.equal((await ctx.v1.post('/scouting', { user_id: ctx.v2.id, comment: 'x' })).status, 403);
-  assert.equal((await ctx.v1.get('/users')).status, 200, 'un ninja voit l\'annuaire');
+  assert.equal((await ctx.v1.get('/users')).status, 200, "un ninja voit l'annuaire");
   // Les droits sont réglables : on donne « scouting.write » aux ninjas puis on le retire.
   const perms = (await admin.get('/admin/permissions')).data;
   const matrix = { ...perms.matrix, ninja: [...perms.matrix.ninja, 'scouting.write'] };
@@ -141,7 +172,10 @@ test('présence et note : XP attribuée, cours validé', async () => {
   const me = await ctx.v1.get('/me');
   assert.ok(me.data.xp > 0);
   assert.equal(me.data.completions.length, 1);
-  assert.ok(me.data.badges.some((b) => b.name === 'Premier pas'), 'distinction automatique');
+  assert.ok(
+    me.data.badges.some((b) => b.name === 'Premier pas'),
+    'distinction automatique',
+  );
 });
 
 test('repérage → convocation → test écrit → correction → bataillon spécialisé', async () => {
@@ -162,7 +196,9 @@ test('repérage → convocation → test écrit → correction → bataillon sp�
   app = await ctx.v1.get(`/applications/${appId}`);
   assert.ok(app.data.test.questions.length > 0);
   assert.equal(app.data.test.questions[0].answer, undefined, 'les réponses ne fuient pas');
-  const sub = await ctx.v1.post(`/applications/${appId}/submit`, { answers: [1, 0, 'Je trie les blessés par gravité…'] });
+  const sub = await ctx.v1.post(`/applications/${appId}/submit`, {
+    answers: [1, 0, 'Je trie les blessés par gravité…'],
+  });
   assert.equal(sub.data.auto_score, 4);
   // Un simple instructeur ne corrige pas (réglage : commandement).
   assert.equal((await ctx.inst.post(`/applications/${appId}/grade`, { scores: [0, 0, 5] })).status, 403);
@@ -187,7 +223,12 @@ test('candidature spontanée soumise aux conditions (nature requise)', async () 
 
 test('mobilisation : tout le bataillon est prévenu, rotation suggérée', async () => {
   const med = (await admin.get('/battalions')).data.find((b) => b.name === cfg.battalionName('medical'));
-  const op = await admin.post('/operations', { kind: 'guerre', name: 'Opération test', starts_at: new Date(Date.now() + 3600e3).toISOString(), battalion_ids: [med.id] });
+  const op = await admin.post('/operations', {
+    kind: 'guerre',
+    name: 'Opération test',
+    starts_at: new Date(Date.now() + 3600e3).toISOString(),
+    battalion_ids: [med.id],
+  });
   assert.equal(op.status, 201);
   assert.ok(op.data.mobilized >= 1);
   const n = await ctx.v1.get('/notifications');
@@ -195,7 +236,7 @@ test('mobilisation : tout le bataillon est prévenu, rotation suggérée', async
   const resp = await ctx.v1.post(`/operations/${op.data.id}/respond`, { response: 'present' });
   assert.equal(resp.status, 200);
   const rot = await admin.get('/rotation');
-  assert.notEqual(rot.data[0].id, med.id, 'le bataillon engagé n\'est pas suggéré en premier');
+  assert.notEqual(rot.data[0].id, med.id, "le bataillon engagé n'est pas suggéré en premier");
   const sug = await admin.post(`/operations/${op.data.id}/mobilize`, { suggest: 1 });
   assert.equal(sug.status, 200);
   await admin.patch(`/operations/${op.data.id}`, { status: 'terminee', report: 'Succès' });
@@ -218,16 +259,23 @@ test('bataillons dynamiques : création, effectif max, fusion, fermeture', async
   assert.equal(closed.data.status, 'ferme');
 });
 
-test('suppression d\'un bataillon sans code : confirmation par le nom, membres réaffectés', async () => {
+test("suppression d'un bataillon sans code : confirmation par le nom, membres réaffectés", async () => {
   const b = await admin.post('/battalions', { name: 'Bataillon éphémère', kind: 'base' });
   assert.equal((await admin.post(`/battalions/${b.data.id}/members`, { user_id: ctx.v2.id, force: true })).status, 201);
-  assert.equal((await ctx.v1.del(`/battalions/${b.data.id}`, { confirm: 'Bataillon éphémère' })).status, 403, 'un ninja ne supprime pas');
+  assert.equal(
+    (await ctx.v1.del(`/battalions/${b.data.id}`, { confirm: 'Bataillon éphémère' })).status,
+    403,
+    'un ninja ne supprime pas',
+  );
   assert.equal((await admin.del(`/battalions/${b.data.id}`, { confirm: 'mauvais nom' })).status, 400);
   const ok = await admin.del(`/battalions/${b.data.id}`, { confirm: 'Bataillon éphémère' });
   assert.equal(ok.status, 200, JSON.stringify(ok.data));
   assert.equal((await admin.get(`/battalions/${b.data.id}`)).status, 404);
   const me = await ctx.v2.get('/me');
-  assert.ok(me.data.battalions.some((x) => x.kind === 'base'), 'membre réaffecté à un bataillon de base');
+  assert.ok(
+    me.data.battalions.some((x) => x.kind === 'base'),
+    'membre réaffecté à un bataillon de base',
+  );
 });
 
 test('catégories sans code : ajout, renommage propagé, remplacement à la suppression', async () => {
@@ -242,11 +290,18 @@ test('catégories sans code : ajout, renommage propagé, remplacement à la supp
   assert.equal((await admin.post('/courses', { title: 'X', category: 'inconnue' })).status, 400);
   // Une catégorie utilisée ne part pas sans remplacement
   assert.equal((await admin.post('/admin/lists/courseCategories/delete', { value: 'atelier_clan' })).status, 409);
-  assert.equal((await admin.post('/admin/lists/courseCategories/delete', { value: 'atelier_clan', replace: 'cours' })).status, 200);
+  assert.equal(
+    (await admin.post('/admin/lists/courseCategories/delete', { value: 'atelier_clan', replace: 'cours' })).status,
+    200,
+  );
   assert.equal((await admin.get('/courses?all=1')).data.find((x) => x.id === c.data.id).category, 'cours');
   // Nouveau type d'opération avec suivi de cible
-  await admin.post('/admin/lists/operationKinds', { label: 'Escorte', icon: '🛡', target: true });
-  const op = await admin.post('/operations', { kind: 'escorte', name: 'Escorte du daimyo', target_name: 'Daimyo' });
+  await admin.post('/admin/lists/operationKinds', { label: 'Protection rapprochée', icon: '護', target: true });
+  const op = await admin.post('/operations', {
+    kind: 'protection_rapprochee',
+    name: 'Escorte du daimyo',
+    target_name: 'Daimyo',
+  });
   assert.equal(op.status, 201, JSON.stringify(op.data));
   assert.equal((await admin.get(`/operations/${op.data.id}`)).data.target_status, 'en_fuite');
   // Renommer un grade met à jour les fiches
@@ -258,11 +313,14 @@ test('catégories sans code : ajout, renommage propagé, remplacement à la supp
   // Ordre
   const g = (await admin.get('/admin/lists')).data.find((l) => l.key === 'evalScale').items;
   const rev = [...g].reverse();
-  assert.deepEqual((await admin.put('/admin/lists/evalScale/order', { values: rev })).data.find((l) => l.key === 'evalScale').items, rev);
+  assert.deepEqual(
+    (await admin.put('/admin/lists/evalScale/order', { values: rev })).data.find((l) => l.key === 'evalScale').items,
+    rev,
+  );
   assert.equal((await ctx.v1.get('/admin/lists')).status, 403);
 });
 
-test('suppression d\'un cours par son auteur', async () => {
+test("suppression d'un cours par son auteur", async () => {
   const c = await admin.post('/courses', { title: 'Cours à supprimer' });
   assert.equal((await admin.del(`/courses/${c.data.id}`)).status, 200);
   assert.ok(!(await admin.get('/courses?all=1')).data.some((x) => x.id === c.data.id));
@@ -280,7 +338,17 @@ test('escouades et annonces', async () => {
 test('toutes les actions sensibles sont dans le journal', async () => {
   const j = await admin.get('/admin/audit');
   const actions = new Set(j.data.map((x) => x.action));
-  for (const a of ['affectation', 'accès ninja', 'repérage', 'convocation', 'candidature acceptée', 'mobilisation', 'droits modifiés', 'fusion de bataillons', 'bataillon supprimé']) {
+  for (const a of [
+    'affectation',
+    'accès ninja',
+    'repérage',
+    'convocation',
+    'candidature acceptée',
+    'mobilisation',
+    'droits modifiés',
+    'fusion de bataillons',
+    'bataillon supprimé',
+  ]) {
     assert.ok(actions.has(a), `action « ${a} » absente du journal`);
   }
 });
@@ -304,7 +372,10 @@ test('espace Diplomatie : séparé des accès de Kunren', async () => {
   assert.deepEqual(sp.data.poles.map((p) => p.key).sort(), ['administration', 'formation-diplomatique', 'recrutement']);
   ctx.dip = await register('diplomate1');
   assert.equal((await ctx.dip.get('/spaces/diplomatie')).status, 403);
-  assert.equal((await admin.post('/poles/administration/members', { user_id: ctx.dip.id, rank: 'responsable' })).status, 201);
+  assert.equal(
+    (await admin.post('/poles/administration/members', { user_id: ctx.dip.id, rank: 'responsable' })).status,
+    201,
+  );
   const me = await ctx.dip.get('/meta');
   assert.deepEqual(me.data.me.spaces, ['diplomatie']);
   const mine = await ctx.dip.get('/spaces/diplomatie');
@@ -312,20 +383,35 @@ test('espace Diplomatie : séparé des accès de Kunren', async () => {
   assert.ok(mine.data.access.treasuryWrite && mine.data.access.relationsEdit);
   // Un simple membre de la Formation ne voit pas l'intérieur de l'Administration ni ses documents réservés
   ctx.dip2 = await register('diplomate2');
-  assert.equal((await ctx.dip.post('/poles/administration/docs', { title: 'Procédure cadres', access: 'cadres' })).status, 201);
+  assert.equal(
+    (await ctx.dip.post('/poles/administration/docs', { title: 'Procédure cadres', access: 'cadres' })).status,
+    201,
+  );
   assert.equal((await admin.post('/poles/formation-diplomatique/members', { user_id: ctx.dip2.id })).status, 201);
   const adm = await ctx.dip2.get('/poles/administration');
   assert.equal(adm.status, 200);
   assert.equal(adm.data.activity, undefined);
   assert.equal((await ctx.dip2.get('/treasury')).status, 403);
   // Un adjoint ne peut pas nommer de cadre
-  assert.equal((await ctx.dip.post('/poles/administration/members', { user_id: ctx.dip2.id, rank: 'adjoint' })).status, 201);
-  assert.equal((await ctx.dip2.post('/poles/administration/members', { user_id: ctx.v1.id, rank: 'responsable' })).status, 403);
+  assert.equal(
+    (await ctx.dip.post('/poles/administration/members', { user_id: ctx.dip2.id, rank: 'adjoint' })).status,
+    201,
+  );
+  assert.equal(
+    (await ctx.dip2.post('/poles/administration/members', { user_id: ctx.v1.id, rank: 'responsable' })).status,
+    403,
+  );
 });
 
 test('trésorerie, relations et activité en direct', async () => {
-  assert.equal((await ctx.dip.post('/treasury', { amount: 5000, label: 'Mission d\'escorte', category: 'Missions' })).status, 201);
-  assert.equal((await ctx.dip.post('/treasury', { amount: -1200, label: 'Cadeaux à l\'ambassade', category: 'Diplomatie' })).status, 201);
+  assert.equal(
+    (await ctx.dip.post('/treasury', { amount: 5000, label: "Mission d'escorte", category: 'Missions' })).status,
+    201,
+  );
+  assert.equal(
+    (await ctx.dip.post('/treasury', { amount: -1200, label: "Cadeaux à l'ambassade", category: 'Diplomatie' })).status,
+    201,
+  );
   assert.equal((await ctx.dip.post('/treasury', { amount: 0, label: 'rien' })).status, 400);
   const t = await ctx.dip.get('/treasury');
   assert.equal(t.data.balance, 3800);
@@ -337,8 +423,12 @@ test('trésorerie, relations et activité en direct', async () => {
   assert.ok(live.data.members.some((m) => m.id === ctx.dip.id && m.online));
 });
 
-test('messagerie : privée et salons de l\'espace', async () => {
-  const c = await ctx.dip.post('/messages', { user_ids: [ctx.dip2.id], subject: 'Ambassade de Suna', body: 'On prépare la visite ?' });
+test("messagerie : privée et salons de l'espace", async () => {
+  const c = await ctx.dip.post('/messages', {
+    user_ids: [ctx.dip2.id],
+    subject: 'Ambassade de Suna',
+    body: 'On prépare la visite ?',
+  });
   assert.equal(c.status, 201);
   assert.equal((await ctx.dip2.get('/messages/unread')).data.unread >= 1, true);
   const conv = await ctx.dip2.get(`/messages/${c.data.id}`);
@@ -370,10 +460,18 @@ test('familles du lore Zenkai et correspondances de rôles Discord', async () =>
   assert.equal((await admin.del(`/admin/families/${shino.id}`)).status, 200);
   assert.equal((await admin.get(`/users/${v.id}`)).data.family, null);
   // Correspondances : validées, réservées à l'administration
-  const bad = await admin.put('/admin/discord-roles', { map: [{ id: 'abc', type: 'famille', value: String(amano.id) }] });
+  const bad = await admin.put('/admin/discord-roles', {
+    map: [{ id: 'abc', type: 'famille', value: String(amano.id) }],
+  });
   assert.equal(bad.status, 400);
-  const ok = await admin.put('/admin/discord-roles', { map: [{ id: '123456789012345678', label: 'Amano', type: 'famille', value: String(amano.id) }, { id: '223456789012345678', type: 'pole', value: 'recrutement' }] });
-  assert.equal(ok.status, 200); assert.equal(ok.data.count, 2);
+  const ok = await admin.put('/admin/discord-roles', {
+    map: [
+      { id: '123456789012345678', label: 'Amano', type: 'famille', value: String(amano.id) },
+      { id: '223456789012345678', type: 'pole', value: 'recrutement' },
+    ],
+  });
+  assert.equal(ok.status, 200);
+  assert.equal(ok.data.count, 2);
   assert.equal((await admin.get('/admin/discord-roles')).data.map.length, 2);
   assert.equal((await v.get('/admin/discord-roles')).status, 403);
 });
@@ -386,40 +484,75 @@ test('Discord : rôles appliqués (ajouts, grade le plus haut, retraits en optio
   const meta = (await admin.get('/meta')).data;
   const amano = meta.families.find((f) => f.name === 'Amano');
   const uchiha = meta.clans.find((c) => c.name === 'Uchiha');
-  const R = { fam: '100000000000000001', pole: '100000000000000002', genin: '100000000000000003', chunin: '100000000000000004', clan: '100000000000000005', ninja: '100000000000000006' };
+  const R = {
+    fam: '100000000000000001',
+    pole: '100000000000000002',
+    genin: '100000000000000003',
+    chunin: '100000000000000004',
+    clan: '100000000000000005',
+    ninja: '100000000000000006',
+  };
   const put = await admin.put('/admin/discord-roles', {
     map: [
-      { id: R.fam, type: 'famille', value: String(amano.id) }, { id: R.pole, type: 'pole', value: 'recrutement' },
-      { id: R.genin, type: 'grade', value: 'Genin' }, { id: R.chunin, type: 'grade', value: 'Chunin' },
-      { id: R.clan, type: 'clan', value: String(uchiha.id) }, { id: R.ninja, type: 'role', value: 'ninja' },
+      { id: R.fam, type: 'famille', value: String(amano.id) },
+      { id: R.pole, type: 'pole', value: 'recrutement' },
+      { id: R.genin, type: 'grade', value: 'Genin' },
+      { id: R.chunin, type: 'grade', value: 'Chunin' },
+      { id: R.clan, type: 'clan', value: String(uchiha.id) },
+      { id: R.ninja, type: 'role', value: 'ninja' },
     ],
     options: { removals: false, dm: true },
   });
   assert.equal(put.status, 200);
   const st = (await admin.get('/admin/discord-roles')).data;
-  assert.equal(st.options.dm, true); assert.equal(st.bot.configured, false); assert.deepEqual(st.roles, []);
+  assert.equal(st.options.dm, true);
+  assert.equal(st.bot.configured, false);
+  assert.deepEqual(st.roles, []);
 
   const v = await register('discord1');
   db.run('UPDATE users SET discord_id = ? WHERE id = ?', '900000000000000001', v.id);
   const changes = sync.applyRoles(v.id, [R.fam, R.pole, R.genin, R.chunin, R.clan, R.ninja], { source: 'test' });
-  assert.ok(changes.includes('Famille : Amano') && changes.includes('Clan : Uchiha') && changes.includes('Grade : Chunin'), changes.join(' | '));
+  assert.ok(
+    changes.includes('Famille : Amano') && changes.includes('Clan : Uchiha') && changes.includes('Grade : Chunin'),
+    changes.join(' | '),
+  );
   let p = (await admin.get(`/users/${v.id}`)).data;
-  assert.equal(p.family.name, 'Amano'); assert.equal(p.grade, 'Chunin'); assert.ok(p.roles.includes('ninja'));
-  assert.ok(db.get("SELECT 1 AS x FROM pole_members m JOIN poles p ON p.id = m.pole_id WHERE p.key = 'recrutement' AND m.user_id = ?", v.id));
-  assert.deepEqual(sync.applyRoles(v.id, [R.fam, R.pole, R.genin, R.chunin, R.clan, R.ninja]), [], 'deuxième passage sans changement');
+  assert.equal(p.family.name, 'Amano');
+  assert.equal(p.grade, 'Chunin');
+  assert.ok(p.roles.includes('ninja'));
+  assert.ok(
+    db.get(
+      "SELECT 1 AS x FROM pole_members m JOIN poles p ON p.id = m.pole_id WHERE p.key = 'recrutement' AND m.user_id = ?",
+      v.id,
+    ),
+  );
+  assert.deepEqual(
+    sync.applyRoles(v.id, [R.fam, R.pole, R.genin, R.chunin, R.clan, R.ninja]),
+    [],
+    'deuxième passage sans changement',
+  );
   // Sans l'option, rien n'est retiré
   assert.deepEqual(sync.applyRoles(v.id, [], { removed: [R.fam], authoritative: true }), []);
   // Avec l'option : famille, clan et place de simple membre retirés ; grade et accès ninja conservés
   db.setSetting('discordSyncRemovals', true);
   const gone = sync.applyRoles(v.id, [], { authoritative: true });
-  assert.ok(gone.includes('Famille retirée : Amano') && gone.includes('Clan retiré : Uchiha') && gone.includes('Pôle quitté : Recrutement'), gone.join(' | '));
+  assert.ok(
+    gone.includes('Famille retirée : Amano') &&
+      gone.includes('Clan retiré : Uchiha') &&
+      gone.includes('Pôle quitté : Recrutement'),
+    gone.join(' | '),
+  );
   p = (await admin.get(`/users/${v.id}`)).data;
-  assert.equal(p.family, null); assert.equal(p.clan, null); assert.equal(p.grade, 'Chunin'); assert.ok(p.roles.includes('ninja'));
+  assert.equal(p.family, null);
+  assert.equal(p.clan, null);
+  assert.equal(p.grade, 'Chunin');
+  assert.ok(p.roles.includes('ninja'));
   db.setSetting('discordSyncRemovals', false);
 
   // Commandes (sans Discord)
   const f = cmd.handle('livret', { discordId: '900000000000000001' });
-  assert.equal(f.embeds[0].title, 'DISCORD1'); assert.ok(f.flags);
+  assert.equal(f.embeds[0].title, 'DISCORD1');
+  assert.ok(f.flags);
   assert.match(cmd.handle('livret', { discordId: '999' }).content, /pas encore relié/);
   assert.match(cmd.handle('livret', { discordId: '999', targetId: '900000000000000001' }).content, /ninjas validés/);
   const s = cmd.handle('sync', { discordId: '900000000000000001', roles: [R.fam] });
@@ -435,98 +568,199 @@ test('Discord : rôles appliqués (ajouts, grade le plus haut, retraits en optio
   assert.equal(me.data.discord_dm, false);
 });
 
-test('casiers de l\'instruction : préparation privée, partage, séance avec déroulé', async () => {
-  assert.equal((await ctx.v1.get('/locker/kunren')).status, 403, 'un simple ninja n\'a pas de casier d\'instruction');
+test("casiers de l'instruction : préparation privée, partage, séance avec déroulé", async () => {
+  assert.equal((await ctx.v1.get('/locker/kunren')).status, 403, "un simple ninja n'a pas de casier d'instruction");
   assert.equal((await ctx.v1.get('/meta')).data.me.locker, false);
   assert.equal((await ctx.inst.get('/meta')).data.me.locker, true);
-  const c = await ctx.inst.post('/locker/kunren', { kind: 'preparation', title: 'Lecture de terrain', data: { type: 'cours', objectifs: 'Lire un terrain', notes: 'rappel perso', etapes: [{ titre: 'Accueil', duree: 5 }, { titre: 'Exercice', duree: 20, contenu: 'Carte du secteur' }] } });
+  const c = await ctx.inst.post('/locker/kunren', {
+    kind: 'preparation',
+    title: 'Lecture de terrain',
+    data: {
+      type: 'cours',
+      objectifs: 'Lire un terrain',
+      notes: 'rappel perso',
+      etapes: [
+        { titre: 'Accueil', duree: 5 },
+        { titre: 'Exercice', duree: 20, contenu: 'Carte du secteur' },
+      ],
+    },
+  });
   assert.equal(c.status, 201);
   const id = c.data.id;
   const it = (await ctx.inst.get(`/locker/item/${id}`)).data;
-  assert.equal(it.status, 'brouillon'); assert.ok(it.progress > 0 && it.progress < 100);
+  assert.equal(it.status, 'brouillon');
+  assert.ok(it.progress > 0 && it.progress < 100);
   // Privée tant qu'elle n'est pas partagée
   assert.equal((await admin.get(`/locker/item/${id}`)).status, 404);
   assert.ok(!(await admin.get('/locker/kunren')).data.shared.some((x) => x.id === id));
-  const full = { ...it.data, public: 'Aspirants', points_cles: 'Observer avant d\'agir', exercices: 'Relevé', questions: 'Pourquoi ?', materiel: 'Une carte' };
+  const full = {
+    ...it.data,
+    public: 'Aspirants',
+    points_cles: "Observer avant d'agir",
+    exercices: 'Relevé',
+    questions: 'Pourquoi ?',
+    materiel: 'Une carte',
+  };
   assert.equal((await ctx.inst.patch(`/locker/item/${id}`, { data: full, status: 'prete' })).data.progress, 100);
   assert.equal((await ctx.inst.post(`/locker/item/${id}/propose`)).data.status, 'proposee');
-  assert.ok((await admin.get('/locker/kunren')).data.shared.some((x) => x.id === id), 'visible dans la bibliothèque de l\'instruction');
+  assert.ok(
+    (await admin.get('/locker/kunren')).data.shared.some((x) => x.id === id),
+    "visible dans la bibliothèque de l'instruction",
+  );
   const seen = await admin.get(`/locker/item/${id}`);
-  assert.equal(seen.status, 200); assert.equal(seen.data.data.notes, undefined, 'les notes perso ne sortent pas du casier');
-  assert.equal((await admin.patch(`/locker/item/${id}`, { title: 'x' })).status, 403, 'seul l\'auteur modifie');
+  assert.equal(seen.status, 200);
+  assert.equal(seen.data.data.notes, undefined, 'les notes perso ne sortent pas du casier');
+  assert.equal((await admin.patch(`/locker/item/${id}`, { title: 'x' })).status, 403, "seul l'auteur modifie");
   const cp = await admin.post(`/locker/item/${id}/copy`);
   assert.equal(cp.status, 201);
   assert.equal((await admin.get(`/locker/item/${cp.data.id}`)).data.data.notes, undefined);
   // Séance programmée depuis la préparation
-  const ev = await ctx.inst.post('/events', { title: 'Lecture de terrain', starts_at: new Date(Date.now() + 864e5).toISOString(), duration_min: 30, locker_id: id });
+  const ev = await ctx.inst.post('/events', {
+    title: 'Lecture de terrain',
+    starts_at: new Date(Date.now() + 864e5).toISOString(),
+    duration_min: 30,
+    locker_id: id,
+  });
   assert.equal(ev.status, 201);
   const evId = ev.data.id;
   const mgr = (await ctx.inst.get(`/events/${evId}`)).data;
-  assert.equal(mgr.plan.etapes.length, 2); assert.equal(mgr.plan.source_id, id); assert.equal(mgr.description, 'Lire un terrain');
+  assert.equal(mgr.plan.etapes.length, 2);
+  assert.equal(mgr.plan.source_id, id);
+  assert.equal(mgr.description, 'Lire un terrain');
   assert.equal((await ctx.v1.post(`/events/${evId}/register`)).data.status, 'inscrit');
   const pub = (await ctx.v1.get(`/events/${evId}`)).data;
-  assert.deepEqual(Object.keys(pub.plan).sort(), ['materiel', 'objectifs'], 'les inscrits ne voient que les objectifs et le matériel');
+  assert.deepEqual(
+    Object.keys(pub.plan).sort(),
+    ['materiel', 'objectifs'],
+    'les inscrits ne voient que les objectifs et le matériel',
+  );
   assert.ok((await ctx.inst.get('/events?mine=1')).data.find((e) => e.id === evId).has_plan);
   // Message aux inscrits : réservé à l'encadrant
   assert.equal((await ctx.v1.post(`/events/${evId}/notify`, { message: 'Salut' })).status, 403);
   assert.equal((await ctx.inst.post(`/events/${evId}/notify`, { message: '' })).status, 400);
   assert.equal((await ctx.inst.post(`/events/${evId}/notify`, { message: 'Rendez-vous au terrain n°3' })).data.sent, 1);
-  assert.ok((await ctx.v1.get('/notifications')).data.some((n) => n.title === '📣 Lecture de terrain' && n.body.includes('terrain n°3')));
+  assert.ok(
+    (await ctx.v1.get('/notifications')).data.some(
+      (n) => n.title === 'Séance « Lecture de terrain »' && n.body.includes('terrain n°3'),
+    ),
+  );
   // Retirer puis rejoindre un déroulé
   assert.equal((await ctx.inst.post(`/events/${evId}/plan`, { locker_id: null })).data.plan, null);
   assert.equal((await ctx.inst.post(`/events/${evId}/plan`, { locker_id: id })).data.plan.etapes.length, 2);
-  assert.equal((await ctx.inst.post(`/events/${evId}/plan`, { locker_id: cp.data.id })).status, 400, 'la copie privée de l\'admin est hors de portée');
+  assert.equal(
+    (await ctx.inst.post(`/events/${evId}/plan`, { locker_id: cp.data.id })).status,
+    400,
+    "la copie privée de l'admin est hors de portée",
+  );
   // Suppression par l'auteur seulement
   assert.equal((await ctx.inst.del(`/locker/item/${cp.data.id}`)).status, 403);
   assert.equal((await admin.del(`/locker/item/${cp.data.id}`)).status, 200);
 });
 
 test('casiers de la diplomatie : proposition à un pôle, relecture par les cadres, publication', async () => {
-  assert.equal((await ctx.inst.get('/locker/diplomatie')).status, 403, 'l\'instruction n\'a pas de casier diplomatique');
-  const c = await ctx.dip2.post('/locker/diplomatie', { kind: 'preparation', title: 'Protocole d\'accueil', data: { type: 'formation', objectifs: 'Accueillir une délégation' } });
+  assert.equal((await ctx.inst.get('/locker/diplomatie')).status, 403, "l'instruction n'a pas de casier diplomatique");
+  const c = await ctx.dip2.post('/locker/diplomatie', {
+    kind: 'preparation',
+    title: "Protocole d'accueil",
+    data: { type: 'formation', objectifs: 'Accueillir une délégation' },
+  });
   assert.equal(c.status, 201);
   const id = c.data.id;
-  assert.equal((await ctx.dip.get(`/locker/item/${id}`)).status, 404, 'privée tant qu\'elle n\'est pas proposée');
+  assert.equal((await ctx.dip.get(`/locker/item/${id}`)).status, 404, "privée tant qu'elle n'est pas proposée");
   const keys = (await ctx.dip2.get('/locker/diplomatie')).data.poles.map((p) => p.key);
-  assert.ok(keys.includes('formation-diplomatique') && keys.includes('administration') && !keys.includes('recrutement'));
+  assert.ok(
+    keys.includes('formation-diplomatique') && keys.includes('administration') && !keys.includes('recrutement'),
+  );
   assert.equal((await ctx.dip2.post(`/locker/item/${id}/propose`, { pole: 'recrutement' })).status, 400);
   assert.equal((await ctx.dip2.post(`/locker/item/${id}/propose`, { pole: 'administration' })).status, 200);
-  assert.equal((await ctx.dip2.patch(`/locker/item/${id}`, { title: 'Autre' })).status, 400, 'verrouillée pendant la relecture');
+  assert.equal(
+    (await ctx.dip2.patch(`/locker/item/${id}`, { title: 'Autre' })).status,
+    400,
+    'verrouillée pendant la relecture',
+  );
   assert.ok((await ctx.dip.get('/notifications')).data.some((n) => n.title.startsWith('📥 À relire')));
   assert.ok((await ctx.dip.get('/locker/diplomatie')).data.reviews.some((x) => x.id === id));
-  assert.equal((await ctx.dip2.post(`/locker/item/${id}/review`, { decision: 'validee' })).status, 403, 'on ne relit pas sa propre fiche');
-  assert.equal((await ctx.dip.post(`/locker/item/${id}/review`, { decision: 'a_revoir' })).status, 400, 'un mot est obligatoire pour renvoyer');
-  assert.equal((await ctx.dip.post(`/locker/item/${id}/review`, { decision: 'a_revoir', note: 'Ajoute le déroulé' })).status, 200);
+  assert.equal(
+    (await ctx.dip2.post(`/locker/item/${id}/review`, { decision: 'validee' })).status,
+    403,
+    'on ne relit pas sa propre fiche',
+  );
+  assert.equal(
+    (await ctx.dip.post(`/locker/item/${id}/review`, { decision: 'a_revoir' })).status,
+    400,
+    'un mot est obligatoire pour renvoyer',
+  );
+  assert.equal(
+    (await ctx.dip.post(`/locker/item/${id}/review`, { decision: 'a_revoir', note: 'Ajoute le déroulé' })).status,
+    200,
+  );
   const back = (await ctx.dip2.get(`/locker/item/${id}`)).data;
-  assert.equal(back.status, 'a_revoir'); assert.equal(back.review_note, 'Ajoute le déroulé'); assert.ok(back.can.edit);
-  assert.equal((await ctx.dip2.patch(`/locker/item/${id}`, { data: { ...back.data, etapes: [{ titre: 'Accueil de la délégation', duree: 10 }] } })).status, 200);
+  assert.equal(back.status, 'a_revoir');
+  assert.equal(back.review_note, 'Ajoute le déroulé');
+  assert.ok(back.can.edit);
+  assert.equal(
+    (
+      await ctx.dip2.patch(`/locker/item/${id}`, {
+        data: { ...back.data, etapes: [{ titre: 'Accueil de la délégation', duree: 10 }] },
+      })
+    ).status,
+    200,
+  );
   await ctx.dip2.post(`/locker/item/${id}/propose`, { pole: 'administration' });
   assert.equal((await ctx.dip.post(`/locker/item/${id}/review`, { decision: 'validee' })).data.status, 'validee');
   assert.ok((await ctx.dip2.get(`/locker/item/${id}`)).data.can.publish);
   const pub = await ctx.dip2.post(`/locker/item/${id}/publish`);
-  assert.equal(pub.status, 201); assert.equal(pub.data.pole, 'administration');
+  assert.equal(pub.status, 201);
+  assert.equal(pub.data.pole, 'administration');
   const pole = (await ctx.dip.get('/poles/administration')).data;
-  assert.ok(pole.docs.some((d) => d.title === 'Protocole d\'accueil' && d.body.includes('Accueillir une délégation') && d.body.includes('Accueil de la délégation')));
+  assert.ok(
+    pole.docs.some(
+      (d) =>
+        d.title === "Protocole d'accueil" &&
+        d.body.includes('Accueillir une délégation') &&
+        d.body.includes('Accueil de la délégation'),
+    ),
+  );
   // Retirer la validation pour la modifier
   assert.equal((await ctx.dip2.post(`/locker/item/${id}/withdraw`)).data.status, 'prete');
-  assert.equal((await ctx.dip2.patch(`/locker/item/${id}`, { title: 'Protocole d\'accueil v2' })).status, 200);
+  assert.equal((await ctx.dip2.patch(`/locker/item/${id}`, { title: "Protocole d'accueil v2" })).status, 200);
   // Notes et listes de tâches
-  const t = await ctx.dip.post('/locker/diplomatie', { kind: 'taches', title: 'Préparer la rencontre', data: { taches: [{ texte: 'Salle', fait: true }, { texte: 'Cadeaux' }, { texte: ' ' }] } });
+  const t = await ctx.dip.post('/locker/diplomatie', {
+    kind: 'taches',
+    title: 'Préparer la rencontre',
+    data: { taches: [{ texte: 'Salle', fait: true }, { texte: 'Cadeaux' }, { texte: ' ' }] },
+  });
   const tl = (await ctx.dip.get(`/locker/item/${t.data.id}`)).data;
-  assert.equal(tl.data.taches.length, 2); assert.equal(tl.progress, 50);
+  assert.equal(tl.data.taches.length, 2);
+  assert.equal(tl.progress, 50);
 });
 
 test('annonce flash, notifications push et « en ce moment au village »', async () => {
   assert.equal((await admin.post('/announcements', { title: 'trop long', flash_hours: 500 })).status, 400);
-  assert.equal((await admin.post('/announcements', { title: 'Rassemblement ce soir', body: 'Place centrale', flash_hours: 24 })).status, 201);
+  assert.equal(
+    (await admin.post('/announcements', { title: 'Rassemblement ce soir', body: 'Place centrale', flash_hours: 24 }))
+      .status,
+    201,
+  );
   assert.equal((await ctx.v1.get('/meta')).data.flash.title, 'Rassemblement ce soir');
-  assert.equal((await client().get('/meta')).data.flash.title, 'Rassemblement ce soir', 'une annonce générale est visible de tous');
+  assert.equal(
+    (await client().get('/meta')).data.flash.title,
+    'Rassemblement ce soir',
+    'une annonce générale est visible de tous',
+  );
   // Push : clé publique créée au premier besoin, clé privée jamais exposée
   const key = (await ctx.v1.get('/push/key')).data.key;
   assert.ok(key && key.length > 60);
   assert.ok(!JSON.stringify((await admin.get('/admin/settings')).data).includes('privateKey'));
-  const sub = { endpoint: 'https://push.example.test/appareil-1', keys: { p256dh: 'B'.repeat(87), auth: 'A'.repeat(22) } };
-  assert.equal((await ctx.v1.post('/push/subscribe', { subscription: { endpoint: 'http://non-securise', keys: sub.keys } })).status, 400);
+  const sub = {
+    endpoint: 'https://push.example.test/appareil-1',
+    keys: { p256dh: 'B'.repeat(87), auth: 'A'.repeat(22) },
+  };
+  assert.equal(
+    (await ctx.v1.post('/push/subscribe', { subscription: { endpoint: 'http://non-securise', keys: sub.keys } }))
+      .status,
+    400,
+  );
   assert.equal((await ctx.v1.post('/push/subscribe', { subscription: sub })).data.devices, 1);
   assert.equal((await ctx.v1.get('/meta')).data.me.push, 1);
   // Le même appareil passe à un autre compte (changement de joueur sur le même navigateur)
@@ -543,7 +777,9 @@ test('annonce flash, notifications push et « en ce moment au village »', async
   assert.ok(mine && mine.title, 'le ninja voit sa prochaine inscription');
   // Vocabulaire du village dans les distinctions
   const badges = require('../src/db').all('SELECT name, description FROM badges');
-  assert.ok(!badges.some((b) => /Hokage|volonté/.test(b.name)) && !badges.some((b) => / XP$/.test(b.description || '')));
+  assert.ok(
+    !badges.some((b) => /Hokage|volonté/.test(b.name)) && !badges.some((b) => / XP$/.test(b.description || '')),
+  );
 });
 
 async function ninja(name, grade) {
@@ -561,10 +797,19 @@ test('appels à candidatures : conditions, candidature privée, étude et décis
   const rec = await ninja('recruteur1', 'Jonin');
   const link = (id) => `#/appels/${id}`;
   // Seuls ceux qui en ont le droit ouvrent un appel
-  assert.equal((await konin.post('/calls', { section: 'Conseil', title: 'x', questions: 'Pourquoi vous ?' })).status, 403);
+  assert.equal(
+    (await konin.post('/calls', { section: 'Conseil', title: 'x', questions: 'Pourquoi vous ?' })).status,
+    403,
+  );
   const body = {
-    section: 'Conseil stratégique militaire', title: 'Le Conseil stratégique militaire recrute', body: 'Places très limitées.', min_grade: 'Konin',
-    conditions: 'Être sérieux et impliqué\nActivité régulière', questions: 'Pourquoi vous ?\nProjet / Idées', places: 1, recruiter_ids: [rec.id],
+    section: 'Conseil stratégique militaire',
+    title: 'Le Conseil stratégique militaire recrute',
+    body: 'Places très limitées.',
+    min_grade: 'Konin',
+    conditions: 'Être sérieux et impliqué\nActivité régulière',
+    questions: 'Pourquoi vous ?\nProjet / Idées',
+    places: 1,
+    recruiter_ids: [rec.id],
   };
   assert.equal((await admin.post('/calls', { ...body, min_grade: 'Inconnu' })).status, 400);
   assert.equal((await admin.post('/calls', { ...body, questions: ' \n ' })).status, 400);
@@ -575,7 +820,10 @@ test('appels à candidatures : conditions, candidature privée, étude et décis
   assert.equal((await konin.get(`/calls/${id}`)).status, 404);
   assert.ok(!(await konin.get('/calls')).data.some((c) => c.id === id));
   assert.equal((await rec.get(`/calls/${id}`)).data.can_review, true);
-  assert.ok((await rec.get('/notifications')).data.some((n) => n.link === link(id)), 'le recruteur est prévenu');
+  assert.ok(
+    (await rec.get('/notifications')).data.some((n) => n.link === link(id)),
+    'le recruteur est prévenu',
+  );
   // Publication avec bandeau : seuls les ninjas qui ont le grade sont prévenus
   assert.equal((await admin.patch(`/calls/${id}`, { status: 'ouvert', flash_hours: 24 })).status, 200);
   assert.equal((await konin.get('/meta')).data.flash.link, link(id));
@@ -587,37 +835,76 @@ test('appels à candidatures : conditions, candidature privée, étude et décis
   assert.equal(g.eligibility.ok, false);
   assert.ok(g.eligibility.reasons.some((r) => r.includes('Konin')));
   assert.equal((await genin.post(`/calls/${id}/apply`, { answers: ['a', 'b'] })).status, 403);
-  assert.equal((await rec.post(`/calls/${id}/apply`, { answers: ['a', 'b'] })).status, 403, 'un recruteur ne candidate pas');
-  assert.equal((await konin.post(`/calls/${id}/apply`, { answers: ['Parce que', ''] })).status, 400, 'toutes les questions sont obligatoires');
+  assert.equal(
+    (await rec.post(`/calls/${id}/apply`, { answers: ['a', 'b'] })).status,
+    403,
+    'un recruteur ne candidate pas',
+  );
+  assert.equal(
+    (await konin.post(`/calls/${id}/apply`, { answers: ['Parce que', ''] })).status,
+    400,
+    'toutes les questions sont obligatoires',
+  );
   assert.equal((await konin.post(`/calls/${id}/apply`, { answers: ['Parce que', 'La Kunren'] })).status, 201);
   assert.equal((await tkj.post(`/calls/${id}/apply`, { answers: ['Expérience', 'Idées'] })).status, 201);
   assert.ok((await rec.get('/notifications')).data.some((n) => n.title.includes('CANDIDATE1')));
   // Modifiable tant que les recruteurs ne l'ont pas prise en main
-  assert.equal((await konin.post(`/calls/${id}/apply`, { answers: ['Parce que, version 2', 'La Kunren'] })).status, 200);
+  assert.equal(
+    (await konin.post(`/calls/${id}/apply`, { answers: ['Parce que, version 2', 'La Kunren'] })).status,
+    200,
+  );
   // Confidentialité : un candidat ne voit que sa propre candidature
   const k = (await konin.get(`/calls/${id}`)).data;
-  assert.equal(k.applications, undefined); assert.equal(k.counts, undefined);
+  assert.equal(k.applications, undefined);
+  assert.equal(k.counts, undefined);
   assert.deepEqual(k.mine.answers, ['Parce que, version 2', 'La Kunren']);
   // Étude par le recruteur
   const view = (await rec.get(`/calls/${id}`)).data;
-  assert.equal(view.applications.length, 2); assert.equal(view.counts.nouvelles, 2);
+  assert.equal(view.applications.length, 2);
+  assert.equal(view.counts.nouvelles, 2);
   assert.equal((await rec.get('/meta')).data.me.calls, 2, 'le menu signale les candidatures à lire');
   assert.equal((await konin.get('/meta')).data.me.calls, 0);
   const appK = view.applications.find((a) => a.user_id === konin.id);
   const appT = view.applications.find((a) => a.user_id === tkj.id);
   assert.equal(appK.grade, 'Konin');
   assert.equal((await konin.patch(`/calls/${id}/applications/${appK.id}`, { status: 'retenue' })).status, 403);
-  assert.equal((await rec.patch(`/calls/${id}/applications/${appK.id}`, { notes: 'Très bon projet', status: 'entretien', message: 'Samedi 21 h, salle du Conseil' })).status, 200);
+  assert.equal(
+    (
+      await rec.patch(`/calls/${id}/applications/${appK.id}`, {
+        notes: 'Très bon projet',
+        status: 'entretien',
+        message: 'Samedi 21 h, salle du Conseil',
+      })
+    ).status,
+    200,
+  );
   const k2 = (await konin.get(`/calls/${id}`)).data;
-  assert.equal(k2.mine.status, 'entretien'); assert.equal(k2.mine.message, 'Samedi 21 h, salle du Conseil');
+  assert.equal(k2.mine.status, 'entretien');
+  assert.equal(k2.mine.message, 'Samedi 21 h, salle du Conseil');
   assert.ok(!JSON.stringify(k2).includes('Très bon projet'), 'les notes restent entre recruteurs');
   assert.ok((await konin.get('/notifications')).data.some((n) => n.title.includes('entretien')));
-  assert.equal((await konin.post(`/calls/${id}/apply`, { answers: ['x', 'y'] })).status, 400, 'plus modifiable une fois prise en main');
+  assert.equal(
+    (await konin.post(`/calls/${id}/apply`, { answers: ['x', 'y'] })).status,
+    400,
+    'plus modifiable une fois prise en main',
+  );
   // Décision : motif obligatoire pour ne pas retenir, places limitées
   assert.equal((await rec.patch(`/calls/${id}/applications/${appT.id}`, { status: 'refusee' })).status, 400);
   assert.equal((await rec.patch(`/calls/${id}/applications/${appK.id}`, { status: 'retenue' })).status, 200);
-  assert.equal((await rec.patch(`/calls/${id}/applications/${appT.id}`, { status: 'retenue' })).status, 400, 'une seule place');
-  assert.equal((await rec.patch(`/calls/${id}/applications/${appT.id}`, { status: 'refusee', message: 'Le Conseil est complet pour cette session' })).status, 200);
+  assert.equal(
+    (await rec.patch(`/calls/${id}/applications/${appT.id}`, { status: 'retenue' })).status,
+    400,
+    'une seule place',
+  );
+  assert.equal(
+    (
+      await rec.patch(`/calls/${id}/applications/${appT.id}`, {
+        status: 'refusee',
+        message: 'Le Conseil est complet pour cette session',
+      })
+    ).status,
+    200,
+  );
   assert.equal((await tkj.get(`/calls/${id}`)).data.mine.message, 'Le Conseil est complet pour cette session');
   // Appel plein puis clos
   const late = await ninja('candidate4', 'Jonin');
@@ -625,7 +912,234 @@ test('appels à candidatures : conditions, candidature privée, étude et décis
   assert.equal((await admin.patch(`/calls/${id}`, { status: 'clos' })).status, 200);
   assert.equal((await admin.patch(`/calls/${id}`, { status: 'brouillon' })).status, 400);
   assert.ok(!(await konin.get('/village/now')).data.calls.some((c) => c.id === id));
-  assert.ok((await konin.get('/calls')).data.some((c) => c.id === id && !c.open), 'un appel clos reste consultable');
+  assert.ok(
+    (await konin.get('/calls')).data.some((c) => c.id === id && !c.open),
+    'un appel clos reste consultable',
+  );
   const { all } = require('../src/db');
-  assert.ok(all("SELECT action FROM audit WHERE action IN ('appel publié', 'candidature retenue', 'candidature non retenue')").length >= 3);
+  assert.ok(
+    all("SELECT action FROM audit WHERE action IN ('appel publié', 'candidature retenue', 'candidature non retenue')")
+      .length >= 3,
+  );
+});
+
+test('v1.7 : bataillons rangés par catégorie, nouveaux bataillons et listes', async () => {
+  const bats = (await admin.get('/battalions?all=1')).data;
+  assert.ok(bats.length >= 25, 'beaucoup plus de bataillons');
+  assert.ok(
+    bats.filter((b) => b.seed_key).every((b) => b.category && b.sigle),
+    'chaque bataillon de départ a une catégorie et un sigle',
+  );
+  assert.equal(bats.filter((b) => b.kind === 'base').length, 6);
+  // Catégorie inconnue refusée, catégorie ajoutée dans les listes acceptée
+  assert.equal((await admin.post('/battalions', { name: 'Test catégorie', category: 'Inconnue' })).status, 400);
+  await admin.post('/admin/lists/battalionCategories', { label: 'Réserve' });
+  assert.equal(
+    (await admin.post('/battalions', { name: 'Bataillon de réserve', category: 'Réserve', sigle: 'RES' })).status,
+    201,
+  );
+  const lists = (await admin.get('/admin/lists')).data.map((l) => l.key);
+  for (const k of ['battalionCategories', 'courseLevels', 'missionRanks', 'orderKinds'])
+    assert.ok(lists.includes(k), k);
+  // Rang de mission sur une opération
+  assert.equal((await admin.post('/operations', { kind: 'mission', name: 'Rang test', rank: 'Z' })).status, 400);
+  assert.equal((await admin.post('/operations', { kind: 'escorte', name: 'Escorte rang B', rank: 'B' })).status, 201);
+});
+
+test('v1.7 : maîtrises de nature et pouvoirs supplémentaires', async () => {
+  const n = await ninja('maitre1', 'Chunin');
+  // Un simple ninja n'accorde rien
+  assert.equal((await n.post(`/users/${n.id}/masteries`, { nature: 'Katon' })).status, 403);
+  // Maîtrise d'une nature qu'il n'a pas : refusée
+  assert.equal((await admin.post(`/users/${n.id}/masteries`, { nature: 'Raiton' })).status, 400);
+  const m = await admin.post(`/users/${n.id}/masteries`, { nature: 'Katon', technique: 'Mur de flammes' });
+  assert.equal(m.status, 200, JSON.stringify(m.data));
+  assert.equal(m.data.masteries[0].technique, 'Mur de flammes');
+  assert.ok((await n.get('/notifications')).data.some((x) => x.title === 'Maîtrise Katon reconnue'));
+  // Pouvoirs : liste par défaut, condition de nature, notification, filtre du registre
+  const powers = (await admin.get('/powers')).data;
+  for (const name of [
+    "Invocation de l'aigle",
+    'Hiraishin',
+    'Maître du Genjutsu',
+    'Assassin',
+    'Pétales',
+    'Chidori',
+    'Rasengan',
+    'Maître du Fûinjutsu',
+  ]) {
+    assert.ok(
+      powers.some((p) => p.name === name),
+      name,
+    );
+  }
+  const chidori = powers.find((p) => p.name === 'Chidori');
+  assert.equal(
+    (await admin.post(`/users/${n.id}/powers`, { power_id: chidori.id })).status,
+    400,
+    'Chidori demande Raiton',
+  );
+  const eagle = powers.find((p) => p.name === "Invocation de l'aigle");
+  assert.equal((await admin.post(`/users/${n.id}/powers`, { power_id: eagle.id, note: 'Aigle royal' })).status, 200);
+  const me = (await n.get('/me')).data;
+  assert.equal(me.powers[0].name, "Invocation de l'aigle");
+  assert.ok((await n.get('/notifications')).data.some((x) => x.title === "Nouveau pouvoir : Invocation de l'aigle"));
+  assert.ok((await admin.get(`/users?power=${eagle.id}`)).data.some((u) => u.id === n.id));
+  assert.ok((await admin.get('/users?mastery=Katon')).data.some((u) => u.id === n.id));
+  assert.ok((await n.get('/village/now')).data.feed.some((f) => f.text.includes('maître de la nature Katon')));
+  // Épreuve de maîtrise : valider le cours rend maître
+  const n2 = await ninja('maitre2', 'Chunin');
+  const course = (await admin.get('/courses')).data.find((c) => c.title === 'Épreuve de maîtrise Katon');
+  assert.equal(course.grants_mastery, 'Katon');
+  const ev = await admin.post('/events', {
+    title: course.title,
+    course_id: course.id,
+    starts_at: new Date(Date.now() + 864e5).toISOString(),
+  });
+  await n2.post(`/events/${ev.data.id}/register`);
+  await admin.put(`/events/${ev.data.id}/participants/${n2.id}`, { presence: 'present' });
+  await admin.post(`/events/${ev.data.id}/validate`, { user_ids: [n2.id] });
+  assert.ok((await n2.get('/me')).data.masteries.some((x) => x.nature === 'Katon'));
+  // Administration de la liste
+  const add = await admin.post('/admin/powers', { name: 'Invocation du loup', kind: 'Invocation' });
+  assert.equal(add.status, 201);
+  assert.equal((await admin.del(`/admin/powers/${eagle.id}`, {})).status, 409, 'détenu : suppression à confirmer');
+  ctx.maitre = n;
+});
+
+test('v1.7 : Conseil stratégique, ordres de mission vers bataillons et instructeurs', async () => {
+  const n = ctx.maitre;
+  const conseiller = await ninja('conseiller1', 'Jonin');
+  // Hors du Conseil : pas d'accès
+  assert.equal((await conseiller.get('/council')).status, 403);
+  assert.equal(
+    (await admin.put('/council/members', { user_id: conseiller.id, rank: 'conseiller', title: 'Stratège' })).status,
+    200,
+  );
+  const ov = await conseiller.get('/council');
+  assert.equal(ov.status, 200);
+  assert.ok(ov.data.access.order && !ov.data.access.manage);
+  assert.ok(ov.data.battalions.length >= 25);
+  // Ordre adressé au bataillon du ninja dont le chef est nommé
+  const myBat = (await n.get('/me')).data.battalions.find((b) => b.kind === 'base');
+  const chief = await ninja('chefordre', 'Jonin');
+  await admin.patch(`/battalions/${myBat.id}`, { chief_id: chief.id });
+  assert.equal((await conseiller.post('/council/orders', { title: 'Sans destinataire', issue: true })).status, 400);
+  const draft = await conseiller.post('/council/orders', {
+    title: 'Patrouille à la frontière nord',
+    kind: 'mission',
+    priority: 'haute',
+    rank: 'C',
+    battalion_ids: [myBat.id],
+    objective: 'Repérer les mouvements ennemis',
+  });
+  assert.equal(draft.status, 201, JSON.stringify(draft.data));
+  // Brouillon invisible des destinataires
+  assert.equal((await chief.get(`/council/orders/${draft.data.id}`)).status, 404);
+  const iss = await conseiller.post(`/council/orders/${draft.data.id}/issue`);
+  assert.ok(/^ODM-\d{4}-\d{3}$/.test(iss.data.ref));
+  // Le chef répond de l'ordre, le membre est informé
+  assert.ok((await chief.get('/notifications')).data.some((x) => x.title.includes('Ordre du Conseil')));
+  assert.equal((await chief.get('/meta')).data.me.orders, 1);
+  const seen = await n.get(`/council/orders/${draft.data.id}`);
+  assert.equal(seen.data.relation, 'informed');
+  assert.equal((await n.post(`/council/orders/${draft.data.id}/status`, { status: 'accuse' })).status, 403);
+  assert.equal((await chief.post(`/council/orders/${draft.data.id}/status`, { status: 'accuse' })).status, 200);
+  assert.equal(
+    (await chief.post(`/council/orders/${draft.data.id}/status`, { status: 'annule' })).status,
+    403,
+    'seul le Conseil annule',
+  );
+  assert.ok((await conseiller.get('/notifications')).data.some((x) => x.title.includes('Réception accusée')));
+  // Ordre visible sur la page du bataillon
+  assert.ok((await n.get(`/battalions/${myBat.id}`)).data.orders.some((o) => o.id === draft.data.id));
+  // Le Conseil en fait une opération : bataillon mobilisé, ordre en cours, puis accompli à la fin de l'opération
+  const op = await conseiller.post(`/council/orders/${draft.data.id}/operation`, {});
+  assert.equal(op.status, 201, JSON.stringify(op.data));
+  assert.ok(op.data.mobilized >= 2);
+  assert.equal((await chief.get(`/council/orders/${draft.data.id}`)).data.status, 'en_cours');
+  await admin.patch(`/operations/${op.data.id}`, { status: 'terminee' });
+  const done = (await chief.get(`/council/orders/${draft.data.id}`)).data;
+  assert.equal(done.status, 'accompli');
+  await chief.post(`/council/orders/${draft.data.id}/log`, { kind: 'rapport', text: 'Aucun mouvement ennemi repéré.' });
+  assert.equal(
+    (await conseiller.get(`/council/orders/${draft.data.id}`)).data.report,
+    'Aucun mouvement ennemi repéré.',
+  );
+  // Ordre d'instruction adressé à tous les instructeurs, qui y répondent par une séance
+  const inst = await ninja('instordre', 'Chunin');
+  await admin.put(`/users/${inst.id}/roles`, { roles: ['ninja', 'instructeur'] });
+  const o2 = await conseiller.post('/council/orders', {
+    title: 'Former les Genin au pistage',
+    kind: 'instruction',
+    to_instructors: true,
+    issue: true,
+  });
+  assert.ok((await inst.get('/council/orders')).data.some((o) => o.id === o2.data.id));
+  const ev = await inst.post('/events', {
+    title: 'Pistage pour Genin',
+    starts_at: new Date(Date.now() + 2 * 864e5).toISOString(),
+    order_id: o2.data.id,
+  });
+  assert.equal(ev.status, 201);
+  const o2d = (await inst.get(`/council/orders/${o2.data.id}`)).data;
+  assert.equal(o2d.event_id, ev.data.id);
+  assert.equal(o2d.status, 'en_cours');
+  // Réunions et votes
+  const meet = await conseiller.post('/council/meetings', {
+    title: 'Point mensuel',
+    starts_at: new Date(Date.now() + 864e5).toISOString(),
+    agenda: 'Bilan des ordres',
+  });
+  assert.equal(meet.status, 201);
+  assert.equal(
+    (await conseiller.post(`/council/meetings/${meet.data.id}/presence`, { response: 'present' })).status,
+    200,
+  );
+  const prop = await conseiller.post('/council/proposals', { title: 'Rotation mensuelle des bataillons de base' });
+  assert.equal((await conseiller.post(`/council/proposals/${prop.data.id}/vote`, { vote: 'pour' })).status, 200);
+  assert.equal(
+    (await conseiller.post(`/council/proposals/${prop.data.id}/close`, { decision: 'majorite' })).status,
+    403,
+    'la présidence clôt',
+  );
+  const closed = await admin.post(`/council/proposals/${prop.data.id}/close`, { decision: 'majorite' });
+  assert.equal(closed.data.status, 'adoptee');
+  // Salon du Conseil dans la messagerie
+  const inbox = (await conseiller.get('/messages')).data;
+  assert.ok(inbox.some((c) => c.space === 'conseil'));
+  assert.ok(!(await n.get('/messages')).data.some((c) => c.space === 'conseil'));
+});
+
+test('v1.7 : classement automatique des rôles Discord par leur nom', () => {
+  const { suggest, applyRoles } = require('../src/discord/sync');
+  const { setSetting } = require('../src/db');
+  const s = suggest([
+    { id: '101', name: 'Chunin' },
+    { id: '102', name: '🔥 Katon' },
+    { id: '103', name: 'Clan Uchiha' },
+    { id: '104', name: 'Maître Katon' },
+    { id: '105', name: 'Hiraishin' },
+    { id: '106', name: 'Conseil Stratégique' },
+    { id: '107', name: 'Joueurs' },
+  ]);
+  const by = Object.fromEntries(s.map((x) => [x.id, x]));
+  assert.equal(by['101'].type, 'grade');
+  assert.equal(by['102'].type, 'chakra');
+  assert.equal(by['103'].type, 'clan');
+  assert.equal(by['104'].type, 'maitrise');
+  assert.equal(by['105'].type, 'pouvoir');
+  assert.equal(by['106'].type, 'conseil');
+  assert.ok(!by['107'], "un rôle sans rapport n'est pas classé");
+  // Appliquer : le ninja devient maître Katon et reçoit Hiraishin
+  setSetting(
+    'discordRoleMap',
+    s.map(({ id, type, value }) => ({ id, type, value })),
+  );
+  const changes = applyRoles(ctx.v1.id, ['104', '105']);
+  assert.ok(
+    changes.some((c) => c.startsWith('Maîtrise')) && changes.some((c) => c.startsWith('Pouvoir')),
+    changes.join(', '),
+  );
+  setSetting('discordRoleMap', []);
 });

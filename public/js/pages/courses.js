@@ -1,10 +1,40 @@
 // Cours, séances, inscriptions, présences, évaluations et bureau de l'instruction.
 import {
-  api, state, html, raw, mount, can, isNinja, leads, fmtDate, fmtTime, fmtDateTime, toLocalInput, status, pill, empty, nl2br,
-  natures, noteChip, catLabel, courseCats, avatar, userLink, batTag, toast, fail, modal, confirmBox, onSubmit, options, checks, userPicker, on, tabs,
+  api,
+  state,
+  html,
+  raw,
+  mount,
+  can,
+  isNinja,
+  leads,
+  fmtDate,
+  fmtTime,
+  fmtDateTime,
+  toLocalInput,
+  status,
+  pill,
+  empty,
+  nl2br,
+  natures,
+  noteChip,
+  catLabel,
+  courseCats,
+  avatar,
+  userLink,
+  batTag,
+  toast,
+  fail,
+  modal,
+  confirmBox,
+  onSubmit,
+  options,
+  checks,
+  userPicker,
+  on,
+  tabs,
 } from '../lib.js';
 import { runSeance, timeline, stepsTotal } from '../seance.js';
-
 
 function eventCard(e) {
   const full = e.capacity && e.registered >= e.capacity;
@@ -14,7 +44,7 @@ function eventCard(e) {
       <h3>${e.title}</h3>
       <p class="muted small">${e.kind === 'entrainement' ? 'Entraînement' : catLabel(e.category)}${e.official === 0 ? ' communautaire' : ''} · ${e.instructor || '—'}${e.location ? ' · ' + e.location : ''}</p>
       <div class="row wrap">${e.battalion ? pill(e.battalion) : ''}${e.chakra ? natures([e.chakra]) : ''}${e.specialty ? pill(e.specialty) : ''}
-        ${e.my_status ? status(e.my_status) : full ? pill('Complet · liste d\'attente', 'warn') : ''}
+        ${e.my_status ? status(e.my_status) : full ? pill("Complet · liste d'attente", 'warn') : ''}
         ${e.status !== 'prevu' ? status(e.status) : ''}</div>
     </div>
     <div class="event-cap">${e.capacity ? html`<b>${e.registered}/${e.capacity}</b><small>places</small>` : html`<b>${e.registered}</b><small>inscrits</small>`}</div>
@@ -30,20 +60,49 @@ export async function catalog(main, { query }) {
     <select id="f-bat"><option value="">Tous les bataillons</option>${options(bats, '', { value: (b) => b.id, label: (b) => b.name })}</select>
     <select id="f-off"><option value="">Officiels et communautaires</option><option value="1">Officiels</option><option value="0">Communautaires</option></select>
     <input id="f-q" type="search" placeholder="Rechercher…"></div>`;
-  mount(main, html`<section class="page">
+  mount(
+    main,
+    html`<section class="page">
     <header class="page-head"><div><h1>Cours et entraînements</h1><p class="muted">Ouverts à tous : inscris-toi pour progresser et débloquer l'accès aux bataillons spécialisés.</p></div>
       ${canCreate ? html`<a class="btn primary" href="#/studio">Programmer une séance</a>` : ''}</header>
-    ${tabs([{ key: 'seances', label: 'Séances à venir', href: '#/cours?vue=seances', count: events.length }, { key: 'catalogue', label: 'Catalogue', href: '#/cours?vue=catalogue', count: courses.length }], tab)}
-    ${tab === 'seances' ? html`${filters}<div id="ev-list" class="event-list"></div>` : html`
-      <div class="filters"><select id="f-cat"><option value="">Toutes les catégories</option>${options(courseCats().map((x) => x.key), '', { label: catLabel })}</select><label class="check"><input type="checkbox" id="f-rec"><span>Recommandés pour moi</span></label></div>
-      <div class="course-grid" id="c-list"></div>`}
-  </section>`);
+    ${tabs(
+      [
+        { key: 'seances', label: 'Séances à venir', href: '#/cours?vue=seances', count: events.length },
+        { key: 'catalogue', label: 'Catalogue', href: '#/cours?vue=catalogue', count: courses.length },
+      ],
+      tab,
+    )}
+    ${
+      tab === 'seances'
+        ? html`${filters}<div id="ev-list" class="event-list"></div>`
+        : html`
+      <div class="filters"><select id="f-cat"><option value="">Toutes les catégories</option>${options(
+        courseCats().map((x) => x.key),
+        '',
+        { label: catLabel },
+      )}</select>
+        <select id="f-lvl"><option value="">Tous les niveaux</option>${options(state.meta.settings.courseLevels || [], '')}</select><label class="check"><input type="checkbox" id="f-rec"><span>Recommandés pour moi</span></label></div>
+      <div class="course-grid" id="c-list"></div>`
+    }
+  </section>`,
+  );
   if (tab === 'seances') {
     const draw = () => {
-      const k = main.querySelector('#f-kind').value; const b = main.querySelector('#f-bat').value; const o = main.querySelector('#f-off').value;
+      const k = main.querySelector('#f-kind').value;
+      const b = main.querySelector('#f-bat').value;
+      const o = main.querySelector('#f-off').value;
       const q = main.querySelector('#f-q').value.toLowerCase();
-      const list = events.filter((e) => (!k || e.kind === k) && (!b || String(e.battalion_id) === b) && (o === '' || String(e.official ?? 1) === o) && (!q || e.title.toLowerCase().includes(q)));
-      mount(main.querySelector('#ev-list'), list.length ? html`${list.map(eventCard)}` : empty('Aucune séance ne correspond.'));
+      const list = events.filter(
+        (e) =>
+          (!k || e.kind === k) &&
+          (!b || String(e.battalion_id) === b) &&
+          (o === '' || String(e.official ?? 1) === o) &&
+          (!q || e.title.toLowerCase().includes(q)),
+      );
+      mount(
+        main.querySelector('#ev-list'),
+        list.length ? html`${list.map(eventCard)}` : empty('Aucune séance ne correspond.'),
+      );
     };
     main.querySelectorAll('.filters select, .filters input').forEach((el) => el.addEventListener('input', draw));
     draw();
@@ -51,15 +110,26 @@ export async function catalog(main, { query }) {
     const draw = () => {
       const rec = main.querySelector('#f-rec').checked;
       const cat = main.querySelector('#f-cat').value;
-      const list = courses.filter((c) => (!rec || c.recommended) && (!cat || c.category === cat));
-      mount(main.querySelector('#c-list'), list.length ? html`${list.map((c) => html`<a class="course-card ${c.recommended ? 'rec' : ''}" href="#/cours/${c.id}">
-        <div class="row between"><span class="pill">${catLabel(c.category)}</span>${c.official ? pill('Officiel', 'ok') : pill('Communautaire')}</div>
+      const lvl = main.querySelector('#f-lvl').value;
+      const list = courses.filter(
+        (c) => (!rec || c.recommended) && (!cat || c.category === cat) && (!lvl || c.level === lvl),
+      );
+      mount(
+        main.querySelector('#c-list'),
+        list.length
+          ? html`${list.map(
+              (c) => html`<a class="course-card ${c.recommended ? 'rec' : ''}" href="#/cours/${c.id}">
+        <div class="row between"><span class="row"><span class="pill">${catLabel(c.category)}</span>${c.level ? html`<span class="pill level">${c.level}</span>` : ''}</span>${c.official ? pill('Officiel', 'ok') : pill('Communautaire')}</div>
         <h3>${c.title}</h3><p class="muted small clamp">${c.description || ''}</p>
-        <div class="row wrap">${c.chakra ? natures([c.chakra]) : ''}${c.specialty ? pill(c.specialty) : ''}${c.unlock_battalion ? pill('→ ' + c.unlock_battalion, 'accent') : ''}${c.grants_ninja ? pill('Donne l\'accès ninja', 'accent') : ''}</div>
-        <p class="small muted">${c.upcoming} séance(s) à venir · ${c.graduates} diplômé(s)${c.completed ? ' · ✔ validé' : ''}${c.recommended ? ' · ★ recommandé' : ''}</p></a>`)}` : empty('Aucun cours.'));
+        <div class="row wrap">${c.chakra ? natures([c.chakra]) : ''}${c.specialty ? pill(c.specialty) : ''}${c.unlock_battalion ? pill('Prépare : ' + c.unlock_battalion, 'accent') : ''}${c.grants_ninja ? pill("Donne l'accès ninja", 'accent') : ''}${c.grants_mastery ? pill(`Rend maître ${c.grants_mastery}`, 'accent') : ''}</div>
+        <p class="small muted">${c.upcoming} séance(s) à venir · ${c.graduates} diplômé(s)${c.completed ? ' · déjà validé' : ''}${c.recommended ? ' · recommandé pour toi' : ''}</p></a>`,
+            )}`
+          : empty('Aucun cours.'),
+      );
     };
     main.querySelector('#f-rec').addEventListener('change', draw);
     main.querySelector('#f-cat').addEventListener('change', draw);
+    main.querySelector('#f-lvl').addEventListener('change', draw);
     draw();
   }
 }
@@ -72,9 +142,11 @@ export async function course(main, { id }) {
   const up = events.filter((e) => new Date(e.starts_at).getTime() >= now - 3600000);
   const past = events.filter((e) => new Date(e.starts_at).getTime() < now - 3600000).reverse();
   const canEdit = can('attendance.manage') || can('battalion.admin') || (state.me && c.created_by === state.me.id);
-  mount(main, html`<section class="page">
+  mount(
+    main,
+    html`<section class="page">
     <a class="back" href="#/cours?vue=catalogue">← Catalogue</a>
-    <header class="page-head"><div><p class="eyebrow">${catLabel(c.category)} · ${c.official ? 'Officiel' : 'Communautaire'}</p><h1>${c.title}</h1></div>
+    <header class="page-head"><div><p class="eyebrow">${catLabel(c.category)}${c.level ? ` · ${c.level}` : ''} · ${c.official ? 'Officiel' : 'Communautaire'}${c.grants_mastery ? ` · épreuve de maîtrise ${c.grants_mastery}` : ''}</p><h1>${c.title}</h1></div>
       <div class="row">${canEdit ? html`<button class="btn ghost" id="edit">Modifier</button><button class="btn ghost danger-text" id="del">Supprimer</button>` : ''}${can('event.create') ? html`<a class="btn primary" href="#/studio?cours=${c.id}">Programmer une séance</a>` : ''}</div></header>
     <div class="grid-2">
       <section class="card"><h2>Présentation</h2><p>${nl2br(c.description || 'Pas de description.')}</p>
@@ -86,37 +158,62 @@ export async function course(main, { id }) {
         ${c.completed ? html`<p class="ok-text">✔ Tu as validé ce cours.</p>` : ''}</section>
       <section class="card"><h2>Prochaines séances</h2>${up.length ? html`<div class="event-list compact">${up.map(eventCard)}</div>` : empty('Aucune séance programmée.')}
         ${past.length ? html`<details class="mt"><summary>Séances passées (${past.length})</summary><div class="event-list compact">${past.map(eventCard)}</div></details>` : ''}</section>
-    </div></section>`);
+    </div></section>`,
+  );
   const ed = main.querySelector('#edit');
   if (ed) ed.onclick = () => courseForm(c, () => course(main, { id }));
   const del = main.querySelector('#del');
-  if (del) del.onclick = async () => {
-    if (!(await confirmBox(`Supprimer « ${c.title} » du catalogue ? Les séances à venir sont annulées et les diplômes de ce cours sont effacés. Pour simplement le cacher, utilise plutôt « Modifier » et décoche « Visible dans le catalogue ».`, { danger: true, ok: 'Supprimer' }))) return;
-    if (await api(`/courses/${c.id}`, { method: 'DELETE' }).catch(fail)) { toast('Cours supprimé'); location.hash = '#/cours?vue=catalogue'; }
-  };
+  if (del)
+    del.onclick = async () => {
+      if (
+        !(await confirmBox(
+          `Supprimer « ${c.title} » du catalogue ? Les séances à venir sont annulées et les diplômes de ce cours sont effacés. Pour simplement le cacher, utilise plutôt « Modifier » et décoche « Visible dans le catalogue ».`,
+          { danger: true, ok: 'Supprimer' },
+        ))
+      )
+        return;
+      if (await api(`/courses/${c.id}`, { method: 'DELETE' }).catch(fail)) {
+        toast('Cours supprimé');
+        location.hash = '#/cours?vue=catalogue';
+      }
+    };
 }
 
 async function courseForm(c, done) {
   const s = state.meta.settings;
   const bats = (await api('/battalions')).filter((b) => b.kind === 'special');
-  const m = modal(c ? 'Modifier le cours' : 'Nouveau cours au catalogue', html`<form class="form" id="cf">
+  const m = modal(
+    c ? 'Modifier le cours' : 'Nouveau cours au catalogue',
+    html`<form class="form" id="cf">
     <label class="field"><span>Titre</span><input name="title" required maxlength="120" value="${c ? c.title : ''}"></label>
     <label class="field"><span>Description</span><textarea name="description" rows="4">${c ? c.description || '' : ''}</textarea></label>
     <div class="grid-3">
-      <label class="field"><span>Catégorie</span><select name="category">${options(courseCats().map((x) => x.key), c ? c.category : (courseCats()[0] || {}).key, { label: catLabel })}</select></label>
+      <label class="field"><span>Catégorie</span><select name="category">${options(
+        courseCats().map((x) => x.key),
+        c ? c.category : (courseCats()[0] || {}).key,
+        { label: catLabel },
+      )}</select></label>
       <label class="field"><span>Nature liée</span><select name="chakra">${options(s.chakraNatures, c && c.chakra, { empty: '—' })}</select></label>
       <label class="field"><span>Spécialité liée</span><select name="specialty">${options(s.specialties, c && c.specialty, { empty: '—' })}</select></label>
       <label class="field"><span>Grade minimum</span><select name="min_grade">${options(s.grades, c && c.min_grade, { empty: '—' })}</select></label>
       <label class="field"><span>Débloque le bataillon</span><select name="unlock_battalion_id" data-num>${options(bats, c && c.unlock_battalion_id, { empty: '—', value: (b) => b.id, label: (b) => b.name })}</select></label>
       <label class="field"><span>Promeut au grade</span><select name="unlock_grade">${options(s.grades, c && c.unlock_grade, { empty: '—' })}</select></label>
+      <label class="field"><span>Niveau</span><select name="level">${options(s.courseLevels || [], c && c.level, { empty: '—' })}</select></label>
+      ${can('power.grant') ? html`<label class="field"><span>Épreuve de maîtrise de</span><select name="grants_mastery">${options(s.chakraNatures, c && c.grants_mastery, { empty: '— (cours ordinaire)' })}</select></label>` : ''}
     </div>
+    ${can('power.grant') ? html`<p class="muted small">Une épreuve de maîtrise rend le ninja maître de la nature choisie quand l'instructeur valide le cours (s'il possède cette nature).</p>` : ''}
     ${can('event.official') ? html`<label class="check"><input type="checkbox" name="official" ${!c || c.official ? raw('checked') : ''}><span>Cours officiel (sinon communautaire)</span></label>` : html`<p class="muted small">Ton cours sera publié comme cours communautaire.</p>`}
     ${can('user.manage') ? html`<label class="check"><input type="checkbox" name="grants_ninja" ${c && c.grants_ninja ? raw('checked') : ''}><span>Valider ce cours donne l'accès ninja (fin d'académie)</span></label>` : ''}
     ${c ? html`<label class="check"><input type="checkbox" name="active" ${c.active ? raw('checked') : ''}><span>Visible dans le catalogue</span></label>` : ''}
-    <div class="actions"><button class="btn ghost" type="button" data-close>Annuler</button><button class="btn primary" type="submit">Enregistrer</button></div></form>`, { wide: true });
+    <div class="actions"><button class="btn ghost" type="button" data-close>Annuler</button><button class="btn primary" type="submit">Enregistrer</button></div></form>`,
+    { wide: true },
+  );
   onSubmit(m.el.querySelector('#cf'), async (d) => {
-    if (c) await api(`/courses/${c.id}`, { method: 'PATCH', body: d }); else await api('/courses', { method: 'POST', body: d });
-    m.close(); toast('Cours enregistré'); done && done();
+    if (c) await api(`/courses/${c.id}`, { method: 'PATCH', body: d });
+    else await api('/courses', { method: 'POST', body: d });
+    m.close();
+    toast('Cours enregistré');
+    done && done();
   });
 }
 
@@ -128,16 +225,21 @@ export async function event(main, { id }) {
   const end = new Date(new Date(e.starts_at).getTime() + e.duration_min * 60000);
   let action = '';
   if (e.status === 'prevu' && end > new Date()) {
-    if (!state.me) action = html`<a class="btn primary" href="#/connexion?next=${encodeURIComponent(location.hash)}">Se connecter pour s'inscrire</a>`;
-    else if (e.my_status && e.my_status !== 'annule') action = html`<button class="btn ghost" id="unreg">Me désinscrire</button>`;
-    else action = html`<button class="btn primary" id="reg">${e.capacity && e.registered >= e.capacity ? 'Rejoindre la liste d\'attente' : 'M\'inscrire'}</button>`;
+    if (!state.me)
+      action = html`<a class="btn primary" href="#/connexion?next=${encodeURIComponent(location.hash)}">Se connecter pour s'inscrire</a>`;
+    else if (e.my_status && e.my_status !== 'annule')
+      action = html`<button class="btn ghost" id="unreg">Me désinscrire</button>`;
+    else
+      action = html`<button class="btn primary" id="reg">${e.capacity && e.registered >= e.capacity ? "Rejoindre la liste d'attente" : "M'inscrire"}</button>`;
   }
   const scale = s.evalScale;
   const parts = e.participants || [];
   const managed = e.can_manage;
   const ranked = [...parts].filter((p) => p.note).sort((a, b) => scale.indexOf(b.note) - scale.indexOf(a.note));
 
-  mount(main, html`<section class="page">
+  mount(
+    main,
+    html`<section class="page">
     <a class="back" href="#/cours">← Cours</a>
     <header class="page-head"><div>
       <p class="eyebrow">${e.kind === 'entrainement' ? 'Entraînement' : catLabel(e.category)}${e.official === 0 ? ' communautaire' : ''}${e.battalion ? ' · ' + e.battalion : ''}</p>
@@ -154,31 +256,56 @@ export async function event(main, { id }) {
         ${e.my_registration && e.my_registration.note ? html`<dt>Ma note</dt><dd>${noteChip(e.my_registration.note)} ${e.my_registration.comment || ''}</dd>` : ''}</dl>
       </section>
       ${!managed && parts.length ? html`<section class="card"><h2>Inscrits</h2><div class="tags">${parts.map((p) => userLink(p))}</div></section>` : ''}
-      ${managed ? html`<section class="card"><h2>Gestion</h2><div class="row wrap">
+      ${
+        managed
+          ? html`<section class="card"><h2>Gestion</h2><div class="row wrap">
         <button class="btn ghost small" id="edit">Modifier</button>
         <button class="btn ghost small" id="add">Ajouter un participant</button>
-        ${e.status === 'prevu' ? html`<button class="btn small" id="notify">📣 Prévenir les inscrits</button>` : ''}
+        ${e.status === 'prevu' ? html`<button class="btn small" id="notify">Prévenir les inscrits</button>` : ''}
         ${!e.plan && state.me.locker ? html`<button class="btn ghost small" id="plan-pick">Joindre une préparation</button>` : ''}
         ${e.status === 'prevu' && past ? html`<button class="btn small" id="close">Clôturer la séance</button>` : ''}
         ${e.status === 'prevu' ? html`<button class="btn danger small" id="cancel">Annuler</button>` : ''}
         ${e.course_id ? html`<button class="btn primary small" id="validate">Valider les présents</button>` : ''}
-      </div><p class="muted small mt">Pointe la présence, note de ${scale[0]} à ${scale[scale.length - 1]}, puis valide le cours pour les présents. Le mérite est attribué automatiquement.</p></section>` : ''}
+      </div><p class="muted small mt">Pointe la présence, note de ${scale[0]} à ${scale[scale.length - 1]}, puis valide le cours pour les présents. Le mérite est attribué automatiquement.</p></section>`
+          : ''
+      }
     </div>
-    ${managed && e.plan ? html`<section class="card mt-l plan-card">
+    ${
+      managed && e.plan
+        ? html`<section class="card mt-l plan-card">
       <div class="card-head"><h2>Déroulé de la séance</h2><span class="muted small">${stepsTotal(e.plan.etapes)} min${e.plan.source_title ? ` · d'après « ${e.plan.source_title} »` : ''}</span></div>
       ${(e.plan.etapes || []).length ? timeline(e.plan.etapes) : html`<p class="muted">La préparation jointe n'a pas encore d'étapes.</p>`}
-      ${e.plan.objectifs ? html`<details class="mt"><summary>Objectifs, points clés et questions</summary>
-        ${[['Objectifs', e.plan.objectifs], ['Points clés', e.plan.points_cles], ['Exercices', e.plan.exercices], ['Questions pour vérifier', e.plan.questions], ['Matériel', e.plan.materiel]].filter(([, v]) => v).map(([t, v]) => html`<h3>${t}</h3><p>${nl2br(v)}</p>`)}</details>` : ''}
+      ${
+        e.plan.objectifs
+          ? html`<details class="mt"><summary>Objectifs, points clés et questions</summary>
+        ${[
+          ['Objectifs', e.plan.objectifs],
+          ['Points clés', e.plan.points_cles],
+          ['Exercices', e.plan.exercices],
+          ['Questions pour vérifier', e.plan.questions],
+          ['Matériel', e.plan.materiel],
+        ]
+          .filter(([, v]) => v)
+          .map(([t, v]) => html`<h3>${t}</h3><p>${nl2br(v)}</p>`)}</details>`
+          : ''
+      }
       <div class="row wrap mt">${(e.plan.etapes || []).length ? html`<button class="btn primary" id="seance">▶ Lancer la séance</button>` : ''}
         ${e.plan.source_id && state.me.locker ? html`<a class="btn ghost small" href="#/casier/${e.plan.source_id}">Ouvrir la préparation</a><button class="btn ghost small" id="plan-sync" title="Reprendre la dernière version de la préparation">Actualiser</button>` : ''}
         ${state.me.locker ? html`<button class="btn ghost small" id="plan-pick">Changer</button>` : ''}
-        <button class="btn ghost small danger-text" id="plan-del">Retirer</button></div></section>` : ''}
-    ${managed ? html`<section class="card mt-l">
+        <button class="btn ghost small danger-text" id="plan-del">Retirer</button></div></section>`
+        : ''
+    }
+    ${
+      managed
+        ? html`<section class="card mt-l">
       <header class="card-head"><h2>Participants (${parts.filter((p) => p.status === 'inscrit').length})</h2>
         <div class="row"><button class="btn ghost small" data-all="present">Tous présents</button></div></header>
-      ${parts.length ? html`<div class="table-wrap"><table class="table">
+      ${
+        parts.length
+          ? html`<div class="table-wrap"><table class="table">
         <thead><tr><th>Ninja</th><th>Profil</th><th>Présence</th><th>Note</th><th>Commentaire</th><th></th></tr></thead>
-        <tbody>${parts.map((p) => html`<tr data-uid="${p.user_id}" class="${p.status === 'attente' ? 'dim' : ''}">
+        <tbody>${parts.map(
+          (p) => html`<tr data-uid="${p.user_id}" class="${p.status === 'attente' ? 'dim' : ''}">
           <td>${userLink(p)}${p.status === 'attente' ? html` ${pill('attente', 'warn')}` : ''}${p.validated ? html` ${pill('validé', 'ok')}` : ''}</td>
           <td class="small">${p.grade || ''} ${natures(p.chakra)}<br><span class="muted">${p.battalions || ''}</span></td>
           <td><div class="seg"><button class="${p.presence === 'present' ? 'on ok' : ''}" data-presence="present">Présent</button><button class="${p.presence === 'absent' ? 'on bad' : ''}" data-presence="absent">Absent</button></div></td>
@@ -186,60 +313,164 @@ export async function event(main, { id }) {
           <td><input data-comment value="${p.comment || ''}" placeholder="Remarque…" maxlength="1000"></td>
           <td class="row nowrap">${can('scouting.write') ? html`<button class="icon-btn" title="Signaler sur le parchemin" data-scout="${p.user_id}">眼</button>` : ''}
             ${can('assignment.edit') ? html`<button class="icon-btn" title="Placer dans un bataillon" data-place="${p.user_id}">旗</button>` : ''}</td>
-        </tr>`)}</tbody></table></div>` : empty('Personne n\'est inscrit pour l\'instant.')}
+        </tr>`,
+        )}</tbody></table></div>`
+          : empty("Personne n'est inscrit pour l'instant.")
+      }
     </section>
-    ${ranked.length ? html`<section class="card mt-l"><h2>Les meilleurs de la séance</h2>
+    ${
+      ranked.length
+        ? html`<section class="card mt-l"><h2>Les meilleurs de la séance</h2>
       <p class="muted small">Les meilleurs éléments, triés par note. Signale-les sur le parchemin ou place-les directement dans un bataillon.</p>
-      <ol class="rank">${ranked.map((p) => html`<li>${noteChip(p.note)} ${userLink(p)} <span class="muted small">${p.comment || ''}</span></li>`)}</ol></section>` : ''}` : ''}
-  </section>`);
+      <ol class="rank">${ranked.map((p) => html`<li>${noteChip(p.note)} ${userLink(p)} <span class="muted small">${p.comment || ''}</span></li>`)}</ol></section>`
+        : ''
+    }`
+        : ''
+    }
+  </section>`,
+  );
 
   const reload = () => event(main, { id });
   const reg = main.querySelector('#reg');
-  if (reg) reg.onclick = async () => { try { const r = await api(`/events/${id}/register`, { method: 'POST' }); toast(r.status === 'attente' ? 'Tu es sur la liste d\'attente' : 'Inscription confirmée'); reload(); } catch (err) { fail(err); } };
+  if (reg)
+    reg.onclick = async () => {
+      try {
+        const r = await api(`/events/${id}/register`, { method: 'POST' });
+        toast(r.status === 'attente' ? "Tu es sur la liste d'attente" : 'Inscription confirmée');
+        reload();
+      } catch (err) {
+        fail(err);
+      }
+    };
   const unreg = main.querySelector('#unreg');
-  if (unreg) unreg.onclick = async () => { try { await api(`/events/${id}/register`, { method: 'DELETE' }); toast('Désinscription faite'); reload(); } catch (err) { fail(err); } };
+  if (unreg)
+    unreg.onclick = async () => {
+      try {
+        await api(`/events/${id}/register`, { method: 'DELETE' });
+        toast('Désinscription faite');
+        reload();
+      } catch (err) {
+        fail(err);
+      }
+    };
   if (!managed) return;
 
-  const save = async (uid, body) => { try { await api(`/events/${id}/participants/${uid}`, { method: 'PUT', body }); } catch (err) { fail(err); throw err; } };
+  const save = async (uid, body) => {
+    try {
+      await api(`/events/${id}/participants/${uid}`, { method: 'PUT', body });
+    } catch (err) {
+      fail(err);
+      throw err;
+    }
+  };
   on(main, 'click', '[data-presence]', async (ev, b) => {
-    const tr = b.closest('tr'); const uid = tr.dataset.uid; const val = b.classList.contains('on') ? null : b.dataset.presence;
+    const tr = b.closest('tr');
+    const uid = tr.dataset.uid;
+    const val = b.classList.contains('on') ? null : b.dataset.presence;
     await save(uid, { presence: val });
-    tr.querySelectorAll('[data-presence]').forEach((x) => { x.classList.remove('on', 'ok', 'bad'); });
+    tr.querySelectorAll('[data-presence]').forEach((x) => {
+      x.classList.remove('on', 'ok', 'bad');
+    });
     if (val) b.classList.add('on', val === 'present' ? 'ok' : 'bad');
   });
-  on(main, 'change', '[data-note]', async (ev, sel) => { const tr = sel.closest('tr'); await save(tr.dataset.uid, { note: sel.value || null }); toast('Note enregistrée'); if (sel.value) tr.querySelector('[data-presence="present"]').classList.add('on', 'ok'); });
-  on(main, 'change', '[data-comment]', async (ev, inp) => { await save(inp.closest('tr').dataset.uid, { comment: inp.value }); toast('Commentaire enregistré'); });
-  on(main, 'click', '[data-all]', async () => { for (const p of parts.filter((x) => x.status === 'inscrit' && !x.presence)) await save(p.user_id, { presence: 'present' }); reload(); });
-  on(main, 'click', '[data-scout]', (ev, b) => scoutForm(b.dataset.scout, parts.find((p) => String(p.user_id) === b.dataset.scout)));
-  on(main, 'click', '[data-place]', (ev, b) => placeForm(b.dataset.place, parts.find((p) => String(p.user_id) === b.dataset.place)));
+  on(main, 'change', '[data-note]', async (ev, sel) => {
+    const tr = sel.closest('tr');
+    await save(tr.dataset.uid, { note: sel.value || null });
+    toast('Note enregistrée');
+    if (sel.value) tr.querySelector('[data-presence="present"]').classList.add('on', 'ok');
+  });
+  on(main, 'change', '[data-comment]', async (ev, inp) => {
+    await save(inp.closest('tr').dataset.uid, { comment: inp.value });
+    toast('Commentaire enregistré');
+  });
+  on(main, 'click', '[data-all]', async () => {
+    for (const p of parts.filter((x) => x.status === 'inscrit' && !x.presence))
+      await save(p.user_id, { presence: 'present' });
+    reload();
+  });
+  on(main, 'click', '[data-scout]', (ev, b) =>
+    scoutForm(
+      b.dataset.scout,
+      parts.find((p) => String(p.user_id) === b.dataset.scout),
+    ),
+  );
+  on(main, 'click', '[data-place]', (ev, b) =>
+    placeForm(
+      b.dataset.place,
+      parts.find((p) => String(p.user_id) === b.dataset.place),
+    ),
+  );
   main.querySelector('#edit').onclick = () => eventForm({ ev: e, done: reload });
   const $ = (sel) => main.querySelector(sel);
   if ($('#notify')) $('#notify').onclick = () => notifyForm(e);
   if ($('#seance')) $('#seance').onclick = () => runSeance({ titre: e.title, ...e.plan });
   if ($('#plan-pick')) $('#plan-pick').onclick = () => planPicker(e, reload);
-  if ($('#plan-sync')) $('#plan-sync').onclick = async () => { try { await api(`/events/${id}/plan`, { method: 'POST', body: { locker_id: e.plan.source_id } }); toast('Déroulé actualisé'); reload(); } catch (err) { fail(err); } };
-  if ($('#plan-del')) $('#plan-del').onclick = async () => { if (await confirmBox('Retirer le déroulé de cette séance ? La préparation reste dans le casier.')) { await api(`/events/${id}/plan`, { method: 'POST', body: { locker_id: null } }).catch(fail); reload(); } };
+  if ($('#plan-sync'))
+    $('#plan-sync').onclick = async () => {
+      try {
+        await api(`/events/${id}/plan`, { method: 'POST', body: { locker_id: e.plan.source_id } });
+        toast('Déroulé actualisé');
+        reload();
+      } catch (err) {
+        fail(err);
+      }
+    };
+  if ($('#plan-del'))
+    $('#plan-del').onclick = async () => {
+      if (await confirmBox('Retirer le déroulé de cette séance ? La préparation reste dans le casier.')) {
+        await api(`/events/${id}/plan`, { method: 'POST', body: { locker_id: null } }).catch(fail);
+        reload();
+      }
+    };
   main.querySelector('#add').onclick = () => {
-    const m = modal('Ajouter un participant', html`<form class="form" id="af">${userPicker()}<div class="actions"><button class="btn primary" type="submit">Ajouter</button></div></form>`);
-    onSubmit(m.el.querySelector('#af'), async (d) => { if (!d.user_id) throw new Error('Choisis un ninja dans la liste'); await api(`/events/${id}/participants`, { method: 'POST', body: d }); m.close(); reload(); });
+    const m = modal(
+      'Ajouter un participant',
+      html`<form class="form" id="af">${userPicker()}<div class="actions"><button class="btn primary" type="submit">Ajouter</button></div></form>`,
+    );
+    onSubmit(m.el.querySelector('#af'), async (d) => {
+      if (!d.user_id) throw new Error('Choisis un ninja dans la liste');
+      await api(`/events/${id}/participants`, { method: 'POST', body: d });
+      m.close();
+      reload();
+    });
   };
   const cl = main.querySelector('#close');
-  if (cl) cl.onclick = async () => { if (await confirmBox('Clôturer la séance ? Les inscrits non pointés seront marqués absents.')) { await api(`/events/${id}/close`, { method: 'POST', body: { mark_absent: true } }).catch(fail); reload(); } };
+  if (cl)
+    cl.onclick = async () => {
+      if (await confirmBox('Clôturer la séance ? Les inscrits non pointés seront marqués absents.')) {
+        await api(`/events/${id}/close`, { method: 'POST', body: { mark_absent: true } }).catch(fail);
+        reload();
+      }
+    };
   const ca = main.querySelector('#cancel');
-  if (ca) ca.onclick = async () => {
-    const reason = await confirmBox(`Annuler cette séance${e.series_id ? ' (et les suivantes de la série ?)' : ''} ? Les inscrits seront prévenus.`, { danger: true, ok: 'Annuler la séance', input: 'Motif (facultatif)' });
-    if (reason === false) return;
-    const whole = e.series_id ? await confirmBox('Annuler aussi toutes les séances suivantes de cette série ?', { ok: 'Oui, toute la série' }) : false;
-    await api(`/events/${id}/cancel`, { method: 'POST', body: { reason, whole_series: whole } }).catch(fail); reload();
-  };
+  if (ca)
+    ca.onclick = async () => {
+      const reason = await confirmBox(
+        `Annuler cette séance${e.series_id ? ' (et les suivantes de la série ?)' : ''} ? Les inscrits seront prévenus.`,
+        { danger: true, ok: 'Annuler la séance', input: 'Motif (facultatif)' },
+      );
+      if (reason === false) return;
+      const whole = e.series_id
+        ? await confirmBox('Annuler aussi toutes les séances suivantes de cette série ?', { ok: 'Oui, toute la série' })
+        : false;
+      await api(`/events/${id}/cancel`, { method: 'POST', body: { reason, whole_series: whole } }).catch(fail);
+      reload();
+    };
   const va = main.querySelector('#validate');
-  if (va) va.onclick = async () => {
-    const present = parts.filter((p) => p.presence === 'present' && !p.validated);
-    if (!present.length) return toast('Aucun présent à valider', 'bad');
-    if (!(await confirmBox(`Valider le cours pour ${present.length} ninja(s) présent(s) ?`))) return;
-    const r = await api(`/events/${id}/validate`, { method: 'POST', body: { user_ids: present.map((p) => p.user_id) } }).catch(fail);
-    if (r) { toast(`${r.results.filter((x) => x.ok).length} validation(s)`); reload(); }
-  };
+  if (va)
+    va.onclick = async () => {
+      const present = parts.filter((p) => p.presence === 'present' && !p.validated);
+      if (!present.length) return toast('Aucun présent à valider', 'bad');
+      if (!(await confirmBox(`Valider le cours pour ${present.length} ninja(s) présent(s) ?`))) return;
+      const r = await api(`/events/${id}/validate`, {
+        method: 'POST',
+        body: { user_ids: present.map((p) => p.user_id) },
+      }).catch(fail);
+      if (r) {
+        toast(`${r.results.filter((x) => x.ok).length} validation(s)`);
+        reload();
+      }
+    };
 }
 
 function notifyForm(e) {
@@ -251,16 +482,24 @@ function notifyForm(e) {
     ...(e.plan && e.plan.materiel ? [`Pensez à prévoir : ${e.plan.materiel.split('\n')[0]}`] : []),
     'Merci à tous pour votre présence !',
   ];
-  const m = modal('Prévenir les inscrits', html`<form class="form" id="nf">
-    <p class="muted small">${n ? `${n} personne(s) inscrite(s) ou en liste d'attente` : 'Personne n\'est inscrit pour l\'instant'}. Le message arrive en notification sur le site, sur le téléphone de ceux qui ont activé les notifications, et en message privé Discord si le bot est réglé pour.</p>
+  const m = modal(
+    'Prévenir les inscrits',
+    html`<form class="form" id="nf">
+    <p class="muted small">${n ? `${n} personne(s) inscrite(s) ou en liste d'attente` : "Personne n'est inscrit pour l'instant"}. Le message arrive en notification sur le site, sur le téléphone de ceux qui ont activé les notifications, et en message privé Discord si le bot est réglé pour.</p>
     <div class="chips">${quick.map((q) => html`<button type="button" class="chip" data-q="${q}">${q.length > 50 ? q.slice(0, 48) + '…' : q}</button>`)}</div>
     <label class="field"><span>Message</span><textarea name="message" rows="3" maxlength="500" required></textarea></label>
-    <div class="actions"><button class="btn ghost" type="button" data-close>Annuler</button><button class="btn primary" type="submit">📣 Envoyer</button></div></form>`);
+    <div class="actions"><button class="btn ghost" type="button" data-close>Annuler</button><button class="btn primary" type="submit">Envoyer</button></div></form>`,
+  );
   const ta = m.el.querySelector('textarea');
-  on(m.el, 'click', '[data-q]', (ev, b) => { ta.value = b.dataset.q; ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); });
+  on(m.el, 'click', '[data-q]', (ev, b) => {
+    ta.value = b.dataset.q;
+    ta.focus();
+    ta.setSelectionRange(ta.value.length, ta.value.length);
+  });
   onSubmit(m.el.querySelector('#nf'), async (d) => {
     const r = await api(`/events/${e.id}/notify`, { method: 'POST', body: d });
-    m.close(); toast(r.sent ? `Message envoyé à ${r.sent} personne(s)` : 'Personne à prévenir pour l\'instant');
+    m.close();
+    toast(r.sent ? `Message envoyé à ${r.sent} personne(s)` : "Personne à prévenir pour l'instant");
   });
 }
 
@@ -269,104 +508,185 @@ async function preparations() {
   if (!state.me || !state.me.locker) return [];
   const d = await api('/locker/kunren').catch(() => null);
   if (!d) return [];
-  return [...d.mine.filter((x) => x.kind === 'preparation').map((x) => ({ ...x, group: 'mine' })), ...d.shared.filter((x) => x.kind === 'preparation').map((x) => ({ ...x, group: 'shared' }))];
+  return [
+    ...d.mine.filter((x) => x.kind === 'preparation').map((x) => ({ ...x, group: 'mine' })),
+    ...d.shared.filter((x) => x.kind === 'preparation').map((x) => ({ ...x, group: 'shared' })),
+  ];
 }
-const prepOption = (p, sel) => html`<option value="${p.id}" ${String(p.id) === String(sel ?? '') ? raw('selected') : ''}>${p.title}${p.duree ? ` · ${p.duree} min` : ''}${p.group === 'shared' ? ` (${p.owner})` : ''}</option>`;
-const prepSelect = (preps, sel, name = 'locker_id') => html`<select name="${name}" data-num id="ef-prep"><option value="">— Aucune</option>
+const prepOption = (p, sel) =>
+  html`<option value="${p.id}" ${String(p.id) === String(sel ?? '') ? raw('selected') : ''}>${p.title}${p.duree ? ` · ${p.duree} min` : ''}${p.group === 'shared' ? ` (${p.owner})` : ''}</option>`;
+const prepSelect = (
+  preps,
+  sel,
+  name = 'locker_id',
+) => html`<select name="${name}" data-num id="ef-prep"><option value="">— Aucune</option>
   ${preps.some((p) => p.group === 'mine') ? html`<optgroup label="Mon casier">${preps.filter((p) => p.group === 'mine').map((p) => prepOption(p, sel))}</optgroup>` : ''}
   ${preps.some((p) => p.group === 'shared') ? html`<optgroup label="Bibliothèque de l'instruction">${preps.filter((p) => p.group === 'shared').map((p) => prepOption(p, sel))}</optgroup>` : ''}</select>`;
 
 async function planPicker(e, done) {
   const preps = await preparations();
   if (!preps.length) {
-    modal('Joindre une préparation', html`<p>Ton casier ne contient encore aucune préparation de cours.</p><div class="actions"><a class="btn primary" href="#/casier?nouveau=cours">Préparer un cours</a></div>`);
+    modal(
+      'Joindre une préparation',
+      html`<p>Ton casier ne contient encore aucune préparation de cours.</p><div class="actions"><a class="btn primary" href="#/casier?nouveau=cours">Préparer un cours</a></div>`,
+    );
     return;
   }
-  const m = modal('Joindre une préparation', html`<form class="form" id="pp">
+  const m = modal(
+    'Joindre une préparation',
+    html`<form class="form" id="pp">
     <p class="muted small">Le déroulé de la préparation (étapes, objectifs, questions) est copié dans la séance. Tu pourras lancer le mode séance avec le minuteur. Les inscrits ne voient que les objectifs et le matériel à prévoir.</p>
     <label class="field"><span>Préparation</span>${prepSelect(preps, e.plan && e.plan.source_id)}</label>
-    <div class="actions"><button class="btn ghost" type="button" data-close>Annuler</button><button class="btn primary" type="submit">Joindre</button></div></form>`);
+    <div class="actions"><button class="btn ghost" type="button" data-close>Annuler</button><button class="btn primary" type="submit">Joindre</button></div></form>`,
+  );
   onSubmit(m.el.querySelector('#pp'), async (d) => {
     if (!d.locker_id) throw new Error('Choisis une préparation');
     await api(`/events/${e.id}/plan`, { method: 'POST', body: { locker_id: d.locker_id } });
-    m.close(); toast('Déroulé joint à la séance'); done();
+    m.close();
+    toast('Déroulé joint à la séance');
+    done();
   });
 }
 
 export async function scoutForm(userId, u) {
   const bats = (await api('/battalions')).filter((b) => b.kind === 'special');
-  const m = modal(`Signaler ${u ? u.char_name || u.display_name : 'un ninja'}`, html`<form class="form" id="sf">
+  const m = modal(
+    `Signaler ${u ? u.char_name || u.display_name : 'un ninja'}`,
+    html`<form class="form" id="sf">
     ${userId ? html`<input type="hidden" name="user_id" value="${userId}">` : userPicker()}
     <label class="field"><span>Pourquoi ce ninja est prometteur</span><textarea name="comment" rows="3" required></textarea></label>
     <label class="field"><span>Points forts</span><input name="strengths" maxlength="500" placeholder="Ex : sang-froid, contrôle du chakra"></label>
     <fieldset class="field"><legend>Bataillons visés</legend>${checks('targets', bats, [], { value: (b) => b.id, label: (b) => b.name })}</fieldset>
-    <div class="actions"><button class="btn ghost" type="button" data-close>Annuler</button><button class="btn primary" type="submit">Inscrire sur le parchemin</button></div></form>`);
-  onSubmit(m.el.querySelector('#sf'), async (d) => { if (!d.user_id) throw new Error('Choisis un ninja'); d.targets = (d.targets || []).map(Number); await api('/scouting', { method: 'POST', body: d }); m.close(); toast('Ninja inscrit sur le parchemin'); });
+    <div class="actions"><button class="btn ghost" type="button" data-close>Annuler</button><button class="btn primary" type="submit">Inscrire sur le parchemin</button></div></form>`,
+  );
+  onSubmit(m.el.querySelector('#sf'), async (d) => {
+    if (!d.user_id) throw new Error('Choisis un ninja');
+    d.targets = (d.targets || []).map(Number);
+    await api('/scouting', { method: 'POST', body: d });
+    m.close();
+    toast('Ninja inscrit sur le parchemin');
+  });
 }
 export async function placeForm(userId, u, done) {
   const bats = await api('/battalions');
-  const m = modal(`Affecter ${u ? u.char_name || u.display_name : ''}`, html`<form class="form" id="pf">
+  const m = modal(
+    `Affecter ${u ? u.char_name || u.display_name : ''}`,
+    html`<form class="form" id="pf">
     <label class="field"><span>Bataillon</span><select name="battalion" required>${options(bats, '', { empty: 'Choisir…', value: (b) => b.id, label: (b) => `${b.name} (${b.kind === 'base' ? 'base' : 'spécialisé'}${b.max_members ? `, ${b.members}/${b.max_members}` : ''})` })}</select></label>
     <label class="field"><span>Motif</span><input name="reason" maxlength="300" placeholder="Ex : meilleure note de l'évaluation"></label>
     ${can('battalion.admin') ? html`<label class="check"><input type="checkbox" name="force"><span>Dérogation : ignorer l'effectif maximum et la limite de bataillons</span></label>` : ''}
     <p class="muted small">Pour un bataillon de base, l'ancienne affectation de base est clôturée automatiquement.</p>
-    <div class="actions"><button class="btn ghost" type="button" data-close>Annuler</button><button class="btn primary" type="submit">Affecter</button></div></form>`);
+    <div class="actions"><button class="btn ghost" type="button" data-close>Annuler</button><button class="btn primary" type="submit">Affecter</button></div></form>`,
+  );
   onSubmit(m.el.querySelector('#pf'), async (d) => {
-    await api(`/battalions/${d.battalion}/members`, { method: 'POST', body: { user_id: Number(userId), reason: d.reason, force: d.force } });
-    m.close(); toast('Affectation enregistrée'); done && done();
+    await api(`/battalions/${d.battalion}/members`, {
+      method: 'POST',
+      body: { user_id: Number(userId), reason: d.reason, force: d.force },
+    });
+    m.close();
+    toast('Affectation enregistrée');
+    done && done();
   });
 }
 
-export async function eventForm({ ev = null, courseId = null, battalionId = null, lockerId = null, done } = {}) {
+export async function eventForm({
+  ev = null,
+  courseId = null,
+  battalionId = null,
+  lockerId = null,
+  order = null,
+  done,
+} = {}) {
+  // Séance programmée en réponse à un ordre du Conseil : titre, consignes et bataillon repris de l'ordre
+  if (order && !battalionId && order.battalions && order.battalions.length) battalionId = order.battalions[0].id;
   const [courses, bats, preps] = await Promise.all([api('/courses'), api('/battalions'), ev ? [] : preparations()]);
   const manageable = bats.filter((b) => b.can_manage || can('event.create'));
-  const m = modal(ev ? 'Modifier la séance' : 'Programmer une séance', html`<form class="form" id="ef">
+  const m = modal(
+    ev ? 'Modifier la séance' : 'Programmer une séance',
+    html`<form class="form" id="ef">
     <div class="grid-2">
       <label class="field"><span>Type</span><select name="kind">${options(['cours', 'entrainement'], ev ? ev.kind : battalionId ? 'entrainement' : 'cours', { label: (k) => (k === 'cours' ? 'Cours' : 'Entraînement de bataillon') })}</select></label>
       <label class="field"><span>Cours du catalogue</span><select name="course_id" data-num id="ef-course">${options(courses, ev ? ev.course_id : courseId, { empty: '— Aucun (séance libre)', value: (c) => c.id, label: (c) => c.title })}</select></label>
     </div>
     ${preps.length ? html`<label class="field"><span>Préparation du casier (déroulé de la séance)</span>${prepSelect(preps, lockerId)}</label>` : ''}
-    <label class="field"><span>Titre</span><input name="title" id="ef-title" required maxlength="120" value="${ev ? ev.title : ''}"></label>
-    <label class="field"><span>Description</span><textarea name="description" rows="3">${ev ? ev.description || '' : ''}</textarea></label>
+    ${order ? html`<p class="hint">En réponse à l'ordre <b>${order.ref || ''} ${order.title}</b>. La séance sera reliée à l'ordre, qui passera « en cours ».</p><input type="hidden" name="order_id" value="${order.id}">` : ''}
+    <label class="field"><span>Titre</span><input name="title" id="ef-title" required maxlength="120" value="${ev ? ev.title : order ? order.title : ''}"></label>
+    <label class="field"><span>Description</span><textarea name="description" rows="3">${ev ? ev.description || '' : order ? order.objective || '' : ''}</textarea></label>
     <div class="grid-3">
       <label class="field"><span>Date et heure</span><input type="datetime-local" name="starts_at" required value="${toLocalInput(ev ? ev.starts_at : Date.now() + 864e5)}"></label>
       <label class="field"><span>Durée (min)</span><input type="number" name="duration_min" data-num min="5" max="1440" value="${ev ? ev.duration_min : 90}"></label>
-      <label class="field"><span>Places (vide = illimité)</span><input type="number" name="capacity" data-num min="1" value="${ev ? ev.capacity ?? '' : ''}"></label>
+      <label class="field"><span>Places (vide = illimité)</span><input type="number" name="capacity" data-num min="1" value="${ev ? (ev.capacity ?? '') : ''}"></label>
       <label class="field"><span>Lieu</span><input name="location" maxlength="120" value="${ev ? ev.location || '' : ''}" placeholder="Terrain d'entraînement n°3"></label>
       <label class="field"><span>Bataillon</span><select name="battalion_id" data-num>${options(manageable, ev ? ev.battalion_id : battalionId, { empty: '— Ouvert à tous', value: (b) => b.id, label: (b) => b.name })}</select></label>
       ${!ev ? html`<label class="field"><span>Répéter chaque semaine</span><select name="repeat_weeks" data-num>${options([0, 1, 2, 3, 4, 6, 8, 12], 0, { label: (n) => (n ? `${n + 1} séances` : 'Non') })}</select></label>` : ''}
     </div>
     <label class="check"><input type="checkbox" name="members_only" ${ev && ev.members_only ? raw('checked') : ''}><span>Réservé aux membres du bataillon choisi</span></label>
     ${ev && ev.series_id ? html`<label class="check"><input type="checkbox" name="whole_series"><span>Appliquer aux séances suivantes de la série (sauf la date)</span></label>` : ''}
-    <div class="actions"><button class="btn ghost" type="button" data-close>Annuler</button><button class="btn primary" type="submit">${ev ? 'Enregistrer' : 'Programmer'}</button></div></form>`, { wide: true });
-  const sel = m.el.querySelector('#ef-course'); const title = m.el.querySelector('#ef-title');
-  sel.addEventListener('change', () => { const c = courses.find((x) => String(x.id) === sel.value); if (c && !title.value) title.value = c.title; });
-  if (courseId && !ev) { const c = courses.find((x) => String(x.id) === String(courseId)); if (c) title.value = c.title; }
+    <div class="actions"><button class="btn ghost" type="button" data-close>Annuler</button><button class="btn primary" type="submit">${ev ? 'Enregistrer' : 'Programmer'}</button></div></form>`,
+    { wide: true },
+  );
+  const sel = m.el.querySelector('#ef-course');
+  const title = m.el.querySelector('#ef-title');
+  sel.addEventListener('change', () => {
+    const c = courses.find((x) => String(x.id) === sel.value);
+    if (c && !title.value) title.value = c.title;
+  });
+  if (courseId && !ev) {
+    const c = courses.find((x) => String(x.id) === String(courseId));
+    if (c) title.value = c.title;
+  }
   const prep = m.el.querySelector('#ef-prep');
   const fromPrep = (force) => {
-    const p = preps.find((x) => String(x.id) === prep.value); if (!p) return;
+    const p = preps.find((x) => String(x.id) === prep.value);
+    if (!p) return;
     if (force || !title.value) title.value = p.title;
-    const dur = m.el.querySelector('[name=duration_min]'); if (p.duree) dur.value = p.duree;
+    const dur = m.el.querySelector('[name=duration_min]');
+    if (p.duree) dur.value = p.duree;
   };
-  if (prep) { prep.addEventListener('change', () => fromPrep(false)); if (lockerId) fromPrep(true); }
+  if (prep) {
+    prep.addEventListener('change', () => fromPrep(false));
+    if (lockerId) fromPrep(true);
+  }
   onSubmit(m.el.querySelector('#ef'), async (d) => {
     if (ev) await api(`/events/${ev.id}`, { method: 'PATCH', body: d });
-    else { const r = await api('/events', { method: 'POST', body: d }); if (!done) { m.close(); location.hash = `#/evenements/${r.id}`; return; } }
-    m.close(); toast('Séance enregistrée'); done && done();
+    else {
+      const r = await api('/events', { method: 'POST', body: d });
+      if (!done) {
+        m.close();
+        location.hash = `#/evenements/${r.id}`;
+        return;
+      }
+    }
+    m.close();
+    toast('Séance enregistrée');
+    done && done();
   });
 }
 
 // ── Bureau de l'instruction ──────────────────────────────────────────────
 export async function studio(main, { query }) {
-  if (!state.me) { const e = new Error('Connexion requise'); e.status = 401; throw e; }
-  const [mine, courses, locker] = await Promise.all([api('/events?mine=1&past=1&cancelled=1'), api('/courses?all=1'), state.me.locker ? api('/locker/kunren').catch(() => null) : null]);
+  if (!state.me) {
+    const e = new Error('Connexion requise');
+    e.status = 401;
+    throw e;
+  }
+  const [mine, courses, locker] = await Promise.all([
+    api('/events?mine=1&past=1&cancelled=1'),
+    api('/courses?all=1'),
+    state.me.locker ? api('/locker/kunren').catch(() => null) : null,
+  ]);
   const { lockerSummary } = locker ? await import('./locker.js') : {};
   const now = Date.now();
   const up = mine.filter((e) => new Date(e.starts_at).getTime() >= now - 3 * 3600000 && e.status === 'prevu');
   const todo = mine.filter((e) => new Date(e.starts_at).getTime() < now && e.status === 'prevu');
-  const done = mine.filter((e) => e.status !== 'prevu').reverse().slice(0, 30);
+  const done = mine
+    .filter((e) => e.status !== 'prevu')
+    .reverse()
+    .slice(0, 30);
   const myCourses = courses.filter((c) => c.created_by === state.me.id || can('attendance.manage'));
-  mount(main, html`<section class="page">
+  mount(
+    main,
+    html`<section class="page">
     <header class="page-head"><div><p class="eyebrow">Instruction</p><h1>Bureau de l'instruction</h1><p class="muted">Prépare tes cours dans ton casier, programme les séances, pointe les présences, évalue de ${state.meta.settings.evalScale[0]} à ${state.meta.settings.evalScale.at(-1)} et repère les meilleurs.</p></div>
       <div class="row">${can('event.create') ? html`<button class="btn ghost" id="new-course">Nouveau cours au catalogue</button>` : ''}<button class="btn primary" id="new-ev">Programmer une séance</button></div></header>
     ${todo.length ? html`<section class="card warn-card"><h2>À pointer (${todo.length})</h2><p class="muted small">Ces séances sont passées mais pas clôturées.</p><div class="event-list compact">${todo.map(eventCard)}</div></section>` : ''}
@@ -374,10 +694,11 @@ export async function studio(main, { query }) {
       ${locker ? lockerSummary(locker, 'kunren') : ''}
       <section class="card"><h2>Mes prochaines séances</h2>${up.length ? html`<div class="event-list compact">${up.map(eventCard)}</div>` : empty('Rien de programmé.')}</section>
       <section class="card"><h2>Catalogue ${can('attendance.manage') ? '' : '(mes cours)'}</h2>
-        ${myCourses.length ? html`<ul class="list">${myCourses.map((c) => html`<li><a href="#/cours/${c.id}"><b>${c.title}</b><small>${catLabel(c.category)} · ${c.official ? 'officiel' : 'communautaire'}${c.active ? '' : ' · masqué'}</small></a><button class="btn small ghost" data-prog="${c.id}">Programmer</button></li>`)}</ul>` : empty('Tu n\'as pas encore créé de cours.')}</section>
+        ${myCourses.length ? html`<ul class="list">${myCourses.map((c) => html`<li><a href="#/cours/${c.id}"><b>${c.title}</b><small>${catLabel(c.category)} · ${c.official ? 'officiel' : 'communautaire'}${c.active ? '' : ' · masqué'}</small></a><button class="btn small ghost" data-prog="${c.id}">Programmer</button></li>`)}</ul>` : empty("Tu n'as pas encore créé de cours.")}</section>
     </div>
     <section class="card mt-l"><h2>Historique</h2>${done.length ? html`<div class="event-list compact">${done.map(eventCard)}</div>` : empty('Aucune séance terminée.')}</section>
-  </section>`);
+  </section>`,
+  );
   main.querySelector('#new-ev').onclick = () => eventForm({ courseId: query.cours });
   const nc = main.querySelector('#new-course');
   if (nc) nc.onclick = () => courseForm(null, () => studio(main, { query }));
