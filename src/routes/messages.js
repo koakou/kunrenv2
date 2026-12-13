@@ -7,7 +7,7 @@ const core = require('../core');
 const { h, str, int, HttpError } = require('../http');
 
 // Messagerie ouverte aux ninjas et aux membres de l'espace Diplomatie
-const canUse = (user) => !!user && (core.isNinja(user) || poles.spaceAccess(user).enter);
+const canUse = (user) => !!user && (core.isNinja(user) || spaces(user).length > 0);
 const needNinja = (req, res, next) =>
   !req.user
     ? res.status(401).json({ error: 'Connexion requise' })
@@ -18,12 +18,14 @@ const needNinja = (req, res, next) =>
 const poles = require('./poles');
 /** Pôles dont on peut lire le salon (membre, ou accès complet à l'espace). */
 function poleIds(user) {
-  if (poles.spaceAccess(user).seeAll) return all('SELECT id FROM poles').map((p) => p.id);
-  return (user.poles || []).map((p) => p.id);
+  const ids = new Set((user.poles || []).map((p) => p.id));
+  for (const [space, r] of Object.entries(poles.SPACES))
+    if (r.spaceAccess(user).seeAll) for (const p of all('SELECT id FROM poles WHERE space = ?', space)) ids.add(p.id);
+  return [...ids];
 }
 function spaces(user) {
   const out = [];
-  if (poles.spaceAccess(user).enter) out.push('diplomatie');
+  for (const [space, r] of Object.entries(poles.SPACES)) if (r.spaceAccess(user).enter) out.push(space);
   if (require('./council').access(user)) out.push('conseil');
   return out;
 }

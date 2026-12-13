@@ -435,6 +435,34 @@ exports.seedDemo = function seedDemo() {
       ids.commandant,
     ).id;
     run("INSERT INTO council_votes(proposal_id, user_id, vote) VALUES (?, ?, 'pour')", prop, ids.commandant);
+
+    // Espace militaire : responsables de pôle et quelques captures de drapeau
+    const pole = (key) => (get('SELECT id FROM poles WHERE key = ?', key) || {}).id;
+    for (const [key, uid, rank] of [
+      ['instruction-militaire', ids.instructeur, 'responsable'],
+      ['reconnaissance', ids.evaluatrice, 'responsable'],
+      ['militaire', ids.commandant, 'responsable'],
+      ['militaire', ids.taro, 'membre'],
+    ])
+      if (pole(key))
+        run('INSERT OR IGNORE INTO pole_members(pole_id, user_id, rank) VALUES (?,?,?)', pole(key), uid, rank);
+    const squad = (get("SELECT id FROM squads WHERE name = 'Escouade Hayate'") || {}).id || null;
+    for (const [uid, kind, n] of [
+      [ids.taro, 'drapeau', 3],
+      [ids.haru, 'drapeau', 2],
+      [ids.yuki, 'drapeau', 1],
+      [ids.choro, 'cible', 1],
+    ])
+      for (let i = 0; i < n; i++)
+        run(
+          'INSERT INTO captures(user_id, kind, squad_id, note, xp, recorded_by) VALUES (?,?,?,?,?,?)',
+          uid,
+          kind,
+          kind === 'drapeau' ? squad : null,
+          kind === 'drapeau' ? 'Partie du samedi' : 'Déserteur ramené au village',
+          10,
+          ids.commandant,
+        );
   });
   for (const u of all('SELECT id FROM users')) core.checkBadges(u.id);
   console.log(

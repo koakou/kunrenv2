@@ -41,7 +41,9 @@ router.get('/meta', (req, res) => {
         ...req.user,
         unread: get('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND read_at IS NULL', req.user.id).n,
         unreadMessages: require('./messages').unreadCount(req.user),
-        spaces: require('./poles').spaceAccess(req.user).enter ? ['diplomatie'] : [],
+        spaces: Object.entries(require('./poles').SPACES)
+          .filter(([, r]) => r.spaceAccess(req.user).enter)
+          .map(([k]) => k),
         locker: require('./lockers').canUse(req.user, 'kunren'),
         push: require('../push').count(req.user.id),
         calls: require('./calls').toRead(req.user),
@@ -115,7 +117,9 @@ function fullProfile(id, viewer) {
       presences: get("SELECT COUNT(*) AS n FROM registrations WHERE user_id = ? AND presence = 'present'", u.id).n,
       absences: get("SELECT COUNT(*) AS n FROM registrations WHERE user_id = ? AND presence = 'absent'", u.id).n,
       operations: get("SELECT COUNT(*) AS n FROM operation_members WHERE user_id = ? AND response = 'present'", u.id).n,
+      captures: require('./activity').countsOf(u.id),
     },
+    hide_ranking: !!u.hide_ranking,
     history: all(
       `SELECT e.id, e.title, e.kind, e.starts_at, r.presence, r.note, r.comment FROM registrations r JOIN events e ON e.id = r.event_id
                   WHERE r.user_id = ? AND r.status = 'inscrit' ORDER BY e.starts_at DESC LIMIT 50`,
@@ -553,14 +557,41 @@ router.get(
                       (SELECT GROUP_CONCAT(b.name, ' · ') FROM assignments a JOIN battalions b ON b.id = a.battalion_id WHERE a.user_id = u.id AND a.end_at IS NULL AND b.visibility = 'public') AS battalions,
                       (SELECT COUNT(*) FROM registrations r WHERE r.user_id = u.id AND r.presence = 'present') AS presences,
                       (SELECT COUNT(*) FROM user_badges ub WHERE ub.user_id = u.id) AS badges
-                      FROM users u WHERE u.status = 'actif' AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id)
+                      FROM users u WHERE u.status = 'actif' AND u.hide_ranking = 0 AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id)
                       ORDER BY u.xp DESC LIMIT 50`);
     const battalions = all(`SELECT b.id, b.name, b.color, COUNT(a.id) AS members, IFNULL(SUM(u.xp), 0) AS xp
-                          FROM battalions b LEFT JOIN assignments a ON a.battalion_id = b.id AND a.end_at IS NULL LEFT JOIN users u ON u.id = a.user_id
+                          FROM battalions b LEFT JOIN assignments a ON a.battalion_id = b.id AND a.end_at IS NULL LEFT JOIN users u ON u.id = a.user_id AND u.hide_ranking = 0
                           WHERE b.status = 'actif' AND b.visibility != 'staff' GROUP BY b.id ORDER BY xp DESC`);
     const squads = all(`SELECT s.id, s.name, COUNT(m.user_id) AS members, IFNULL(SUM(u.xp), 0) AS xp FROM squads s
-                      LEFT JOIN squad_members m ON m.squad_id = s.id LEFT JOIN users u ON u.id = m.user_id GROUP BY s.id ORDER BY xp DESC LIMIT 20`);
-    res.json({ ninjas: ninjas.map((n) => ({ ...n, chakra: core.parse(n.chakra, []) })), battalions, squads });
+                      LEFT JOIN squad_members m ON m.squad_id = s.id LEFT JOIN users u ON u.id = m.user_id AND u.hide_ranking = 0 GROUP BY s.id ORDER BY xp DESC LIMIT 20`);
+    const manage = core.can(req.user, 'user.manage');
+    const hidden = manage
+      ? all(
+          'SELECT id, char_name, display_name, avatar, grade, xp FROM users WHERE hide_ranking = 1 ORDER BY char_name, display_name',
+        )
+      : [];
+    res.json({
+      ninjas: ninjas.map((n) => ({ ...n, chakra: core.parse(n.chakra, []) })),
+      battalions,
+      squads,
+      hidden,
+      can_hide: manage,
+    });
+  }),
+);
+
+// Retirer un compte du tableau d'honneur et des nouvelles du village (comptes admin, de test…), ou l'y remettre.
+router.put(
+  '/users/:id/ranking',
+  needAuth,
+  h((req, res) => {
+    if (!core.can(req.user, 'user.manage')) throw new HttpError(403, 'Droits insuffisants');
+    const u = get('SELECT id, char_name, display_name FROM users WHERE id = ?', Number(req.params.id));
+    if (!u) throw new HttpError(404, 'Ninja introuvable');
+    const hidden = req.body.hidden !== false;
+    run('UPDATE users SET hide_ranking = ? WHERE id = ?', hidden ? 1 : 0, u.id);
+    core.audit(req.user, hidden ? 'retiré du tableau d’honneur' : 'remis au tableau d’honneur', `#${u.id}`);
+    res.json({ ok: true, hidden });
   }),
 );
 

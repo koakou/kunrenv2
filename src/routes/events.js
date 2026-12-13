@@ -326,6 +326,18 @@ function loadManaged(req) {
   return e;
 }
 
+// Supprimer définitivement une séance créée par erreur (inscriptions et présences comprises).
+router.delete(
+  '/events/:id',
+  needAuth,
+  h((req, res) => {
+    const e = loadManaged(req);
+    run('DELETE FROM events WHERE id = ?', e.id);
+    core.audit(req.user, 'séance supprimée', e.title);
+    res.json({ ok: true });
+  }),
+);
+
 router.patch(
   '/events/:id',
   needAuth,

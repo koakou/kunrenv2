@@ -64,6 +64,7 @@ function sheet(p, { self }) {
     <div class="stat"><b>${p.stats.presences + p.stats.absences ? Math.round((p.stats.presences / (p.stats.presences + p.stats.absences)) * 100) + ' %' : '—'}</b><small>assiduité</small></div>
     <div class="stat"><b>${p.completions.length}</b><small>cours validés</small></div>
     <div class="stat"><b>${p.stats.operations}</b><small>opérations</small></div>
+    ${p.stats.captures ? html`<div class="stat" title="${p.stats.captures.drapeau} drapeau(x) · ${p.stats.captures.cible} cible(s) · ${p.stats.captures.autre} autre(s)"><b>${p.stats.captures.total}</b><small>captures</small></div>` : ''}
     <div class="stat"><b>${p.badges.length}</b><small>distinctions</small></div>
   </div>
   <div class="grid-2">

@@ -106,6 +106,8 @@ app.use('/api', require('./src/routes/operations'));
 app.use('/api', require('./src/routes/squads'));
 app.use('/api', require('./src/routes/comms'));
 app.use('/api', require('./src/routes/poles'));
+app.use('/api', require('./src/routes/military'));
+app.use('/api', require('./src/routes/activity'));
 app.use('/api', require('./src/routes/messages'));
 app.use('/api', require('./src/routes/lockers'));
 app.use('/api', require('./src/routes/calls'));

@@ -250,6 +250,17 @@ function addColumn(table, column, type) {
 addColumn('users', 'last_seen_at', 'TEXT'); // activité en temps réel (pôles, annuaire)
 addColumn('users', 'family_id', 'INTEGER REFERENCES families(id) ON DELETE SET NULL');
 addColumn('users', 'discord_dm_off', 'INTEGER NOT NULL DEFAULT 0'); // refus des messages privés du bot
+addColumn('users', 'hide_ranking', 'INTEGER NOT NULL DEFAULT 0'); // retiré du tableau d'honneur et des nouvelles (admin, tests)
+// Captures (drapeaux en capture de drapeau, cibles en opération) : une ligne par capture et par ninja
+db.exec(`CREATE TABLE IF NOT EXISTS captures (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL DEFAULT 'drapeau',               -- drapeau | cible | autre
+  operation_id INTEGER REFERENCES operations(id) ON DELETE SET NULL,
+  squad_id INTEGER REFERENCES squads(id) ON DELETE SET NULL,
+  note TEXT, xp INTEGER NOT NULL DEFAULT 0, at TEXT NOT NULL DEFAULT (datetime('now')),
+  recorded_by INTEGER REFERENCES users(id) ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS idx_captures_user ON captures(user_id, at);`);
 
 // v1.5 : casiers (préparations de cours et de formations, notes, listes) et notifications push
 db.exec(`
@@ -449,6 +460,7 @@ const DEFAULT_SETTINGS = {
   missionRanks: cfg.missionRanks,
   courseLevels: cfg.courseLevels,
   xpPerPresence: cfg.xpPerPresence,
+  captureXp: 10, // points de mérite par capture (drapeau, cible)
   xpBonusByNote: cfg.xpBonusByNote,
   autoAssignRule: 'equilibre', // equilibre | manuel
   maxSpecialPerNinja: 2,
@@ -644,6 +656,67 @@ const COURSE_CATALOG = [
     null,
     n,
   ]),
+  // Espace militaire : instruction, reconnaissance et captures de drapeau
+  [
+    'Capture de drapeau : règles et rôles',
+    'Déroulé d’une capture de drapeau : camps, zones, rôles (porteur, défense, éclaireurs, soutien) et règles du village.',
+    'capture_drapeau',
+    'Initiation',
+  ],
+  [
+    'Capture de drapeau : attaque coordonnée',
+    'Monter une percée à plusieurs : diversion, ouverture, récupération du drapeau et repli protégé.',
+    'capture_drapeau',
+    'Intermédiaire',
+  ],
+  [
+    'Capture de drapeau : tenir sa base',
+    'Organiser la défense : postes de guet, relèves, contre-attaque et protection du porteur adverse capturé.',
+    'capture_drapeau',
+    'Intermédiaire',
+  ],
+  [
+    'Capture de drapeau : commandement d’escouade',
+    'Mener une escouade sur une partie complète : plan, signaux, adaptation en cours de partie, compte rendu.',
+    'capture_drapeau',
+    'Avancé',
+  ],
+  [
+    'Marche et discipline en colonne',
+    'Déplacements en groupe, distances, silence radio, rassemblement rapide au signal.',
+    'instruction_militaire',
+    'Initiation',
+  ],
+  [
+    'Formations de combat en bataillon',
+    'Ligne, coin, cercle défensif : quand et comment passer de l’une à l’autre sous la pression.',
+    'instruction_militaire',
+    'Intermédiaire',
+  ],
+  [
+    'Encadrer un exercice militaire',
+    'Préparer, conduire et évaluer un exercice : objectifs, sécurité, débriefing et notes.',
+    'instruction_militaire',
+    'Avancé',
+  ],
+  [
+    'Observation et rapport de reconnaissance',
+    'Observer sans être vu, compter, situer, puis transmettre un rapport court et exploitable.',
+    'reconnaissance',
+    'Initiation',
+  ],
+  [
+    'Pistage et lecture de traces',
+    'Suivre une piste, estimer le nombre et l’avance d’un groupe, repérer les fausses pistes.',
+    'reconnaissance',
+    'Intermédiaire',
+  ],
+  [
+    'Reconnaissance en territoire adverse',
+    'Préparer et mener une reconnaissance longue : itinéraire, points de repli, liaison avec le commandement.',
+    'reconnaissance',
+    'Avancé',
+  ],
 ];
 
 /**
@@ -726,6 +799,35 @@ function migrateContentV4() {
     setSetting('contentVersion', 4);
   });
 }
+/** Version 5 du contenu : espace militaire (pôles, salon, catégories et cours) et nouvelles catégories. */
+function migrateContentV5() {
+  if ((getSetting('contentVersion') || 0) >= 5) return;
+  tx(() => {
+    const cur = getSetting('courseCategories') || [];
+    const add = (cfg.courseCategories || []).filter((d) => !cur.some((c) => c.key === d.key));
+    if (add.length) setSetting('courseCategories', [...cur, ...add]);
+    const pos = (get('SELECT COALESCE(MAX(position), -1) + 1 AS n FROM poles') || { n: 0 }).n;
+    cfg.militaryPoles.forEach((p, i) => {
+      if (get('SELECT 1 AS x FROM poles WHERE key = ?', p.key)) return;
+      const r = run(
+        'INSERT INTO poles(key, space, name, icon, color, description, position) VALUES (?,?,?,?,?,?,?)',
+        p.key,
+        p.space,
+        p.name,
+        p.icon,
+        p.color,
+        p.description,
+        pos + i,
+      );
+      run('INSERT INTO conversations(subject, pole_id) VALUES (?, ?)', p.name, r.id);
+    });
+    if (!get("SELECT 1 AS x FROM conversations WHERE space = 'militaire'"))
+      run("INSERT INTO conversations(subject, space) VALUES ('Espace militaire : salon général', 'militaire')");
+    if (get('SELECT 1 AS x FROM courses LIMIT 1')) addCourseCatalog();
+    setSetting('contentVersion', 5);
+  });
+}
+
 function addCourseCatalog() {
   const batId = (key) => (key ? (get('SELECT id FROM battalions WHERE seed_key = ?', key) || {}).id || null : null);
   for (const [title, description, category, level, chakra, specialty, bat, mastery] of COURSE_CATALOG) {
@@ -772,6 +874,12 @@ function seed() {
     for (const [role, perms] of Object.entries(PERMS_V4))
       for (const p of perms) run('INSERT OR IGNORE INTO role_permissions(role, perm) VALUES (?, ?)', role, p);
     setSetting('permsVersion', 4);
+  }
+  if ((getSetting('permsVersion') || 1) < 5) {
+    const { PERMS_V5 } = require('./perms');
+    for (const [role, perms] of Object.entries(PERMS_V5))
+      for (const p of perms) run('INSERT OR IGNORE INTO role_permissions(role, perm) VALUES (?, ?)', role, p);
+    setSetting('permsVersion', 5);
   }
   if (!get('SELECT 1 AS x FROM clans LIMIT 1'))
     for (const c of cfg.defaultClans) run('INSERT INTO clans(name, gifts) VALUES (?, ?)', c.name, c.gifts);
@@ -936,6 +1044,7 @@ function seed() {
     }
   }
   migrateContentV4();
+  migrateContentV5();
 }
 
 module.exports = {

@@ -1,5 +1,23 @@
 # Journal des versions
 
+## 1.9.0 – décembre 2026
+- **Espaces séparés** : le Conseil stratégique devient un espace à part, comme la Diplomatie, avec son menu, ses couleurs et un lien « Retour à Kunren ». Il contient la vue d'ensemble, les ordres de mission, les réunions, les votes, les membres et le salon.
+- **Espace militaire** (`#/militaire`), construit sur le même modèle que la Diplomatie :
+  - trois pôles : Instruction militaire, Reconnaissance et Opérations militaires, chacun avec ses membres, rangs, fil d'activité, documents et salon ;
+  - un tableau de bord relié à Kunren : opérations en cours, prochains cours militaires, escouades et captures de drapeau, bataillons de terrain ;
+  - de nouvelles catégories de cours (Instruction militaire, Reconnaissance, Capture de drapeau) et 10 cours ajoutés au catalogue ;
+  - de nouveaux droits « Espace militaire : entrer » et « Espace militaire : diriger ».
+- **Captures** : chaque drapeau pris et chaque cible ramenée se notent au nom des ninjas, plusieurs à la fois et éventuellement liés à une opération ou une escouade.
+  - Chaque capture rapporte des points de mérite (10 par défaut, réglable).
+  - Le ninja est prévenu, et ses captures apparaissent sur son livret et dans un nouvel onglet « Captures » du tableau d'honneur (7 jours, 30 jours, 3 mois ou depuis le début).
+  - Une capture saisie par erreur se retire, et ses points sont repris.
+- **Implication** (`#/implication`, réservé à l'encadrement) : présences, absences, opérations, captures, rapports et messages de chacun sur une période, avec un score et un niveau (très actif, actif, peu actif, inactif). On peut filtrer par bataillon et par niveau.
+- **Corriger les erreurs depuis le site** :
+  - retirer un compte (admin, test…) du tableau d'honneur et des nouvelles du village, puis le remettre ;
+  - retirer une nouvelle du fil « En ce moment au village » ;
+  - supprimer une séance ou une opération créée par erreur.
+- Tableau d'honneur : affichage plus robuste quand des données manquent. En cas d'erreur sur une page, le détail est écrit dans la console du navigateur.
+
 ## 1.8.0 – décembre 2026
 - **Icônes illustrées** : les kanji et emojis du menu, des titres de page, des types d'opération, des natures, des distinctions, des pôles et des casiers sont remplacés par de vraies icônes (jeu « Game Icons », libre de droits sous CC BY 3.0). Elles prennent la couleur du thème, en sombre comme en clair. Les anciens symboles enregistrés restent reconnus et sont convertis à l'affichage.
 - Administration : les champs « Icône » proposent la liste des icônes disponibles, avec aperçu.

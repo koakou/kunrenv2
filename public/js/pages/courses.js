@@ -266,6 +266,7 @@ export async function event(main, { id }) {
         ${!e.plan && state.me.locker ? html`<button class="btn ghost small" id="plan-pick">Joindre une préparation</button>` : ''}
         ${e.status === 'prevu' && past ? html`<button class="btn small" id="close">Clôturer la séance</button>` : ''}
         ${e.status === 'prevu' ? html`<button class="btn danger small" id="cancel">Annuler</button>` : ''}
+        <button class="btn ghost small" id="delete-ev" title="Supprimer définitivement (séance créée par erreur)">Supprimer</button>
         ${e.course_id ? html`<button class="btn primary small" id="validate">Valider les présents</button>` : ''}
       </div><p class="muted small mt">Pointe la présence, note de ${scale[0]} à ${scale[scale.length - 1]}, puis valide le cours pour les présents. Le mérite est attribué automatiquement.</p></section>`
           : ''
@@ -442,6 +443,20 @@ export async function event(main, { id }) {
         await api(`/events/${id}/close`, { method: 'POST', body: { mark_absent: true } }).catch(fail);
         reload();
       }
+    };
+  const de = main.querySelector('#delete-ev');
+  if (de)
+    de.onclick = async () => {
+      if (
+        !(await confirmBox(
+          'Supprimer définitivement cette séance, ses inscriptions et ses présences ? À réserver aux erreurs : pour une séance qui n’aura pas lieu, utilise plutôt « Annuler ».',
+          { danger: true, ok: 'Supprimer' },
+        ))
+      )
+        return;
+      await api(`/events/${id}`, { method: 'DELETE' }).catch(fail);
+      toast('Séance supprimée');
+      location.hash = '#/cours';
     };
   const ca = main.querySelector('#cancel');
   if (ca)

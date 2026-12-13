@@ -27,12 +27,9 @@ const needSpace = (req, res, next) => {
   if (!SPACES.includes(space)) return res.status(404).json({ error: 'Espace inconnu' });
   if (!req.user) return res.status(401).json({ error: 'Connexion requise' });
   if (!canUse(req.user, space))
-    return res
-      .status(403)
-      .json({
-        error:
-          space === 'diplomatie' ? 'Casier réservé aux membres de la diplomatie' : "Casier réservé à l'instruction",
-      });
+    return res.status(403).json({
+      error: space === 'diplomatie' ? 'Casier réservé aux membres de la diplomatie' : "Casier réservé à l'instruction",
+    });
   next();
 };
 
@@ -52,13 +49,11 @@ function cleanData(kind, d = {}) {
     public: text(d.public, 300),
     duree: Math.max(0, Math.min(600, Number(d.duree) || 0)),
     objectifs: text(d.objectifs, 3000),
-    etapes: (Array.isArray(d.etapes) ? d.etapes : [])
-      .slice(0, 30)
-      .map((e) => ({
-        titre: text(e && e.titre, 120),
-        duree: Math.max(0, Math.min(300, Number(e && e.duree) || 0)),
-        contenu: text(e && e.contenu, 2000),
-      })),
+    etapes: (Array.isArray(d.etapes) ? d.etapes : []).slice(0, 30).map((e) => ({
+      titre: text(e && e.titre, 120),
+      duree: Math.max(0, Math.min(300, Number(e && e.duree) || 0)),
+      contenu: text(e && e.contenu, 2000),
+    })),
     points_cles: text(d.points_cles, 3000),
     exercices: text(d.exercices, 3000),
     questions: text(d.questions, 3000),

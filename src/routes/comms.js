@@ -1,7 +1,7 @@
 // Notifications du site (et push sur les appareils), annonces générales ou par bataillon (avec bandeau flash),
 // et « En ce moment au village » : séances en cours, prochains rendez-vous, fil des nouvelles.
 const router = require('express').Router();
-const { all, get, run } = require('../db');
+const { all, get, run, getSetting, setSetting } = require('../db');
 const core = require('../core');
 const push = require('../push');
 const { h, needAuth, str, int, HttpError } = require('../http');
@@ -169,10 +169,14 @@ router.get(
       : null;
     // Fil des nouvelles : distinctions, nouveaux ninjas, affectations aux bataillons spécialisés publics, séances terminées, annonces générales
     const who = (r) => r.char_name || r.display_name;
+    const hiddenUsers = new Set(all('SELECT id FROM users WHERE hide_ranking = 1').map((u) => u.id));
+    const hiddenKeys = new Set(getSetting('feedHidden') || []);
     const feed = [
       ...all(`SELECT ub.at, b.name, b.icon, u.id, u.char_name, u.display_name FROM user_badges ub JOIN badges b ON b.id = ub.badge_id JOIN users u ON u.id = ub.user_id
             ORDER BY ub.at DESC LIMIT 8`).map((r) => ({
         at: iso(r.at),
+        key: `badge:${r.id}:${r.at}`,
+        user_id: r.id,
         icon: r.icon || '🎖',
         text: `${who(r)} reçoit la distinction « ${r.name} »`,
         link: `#/ninjas/${r.id}`,
@@ -181,6 +185,8 @@ router.get(
         `SELECT a.at, u.id, u.char_name, u.display_name FROM audit a JOIN users u ON ('#' || u.id) = a.target WHERE a.action = 'accès ninja' ORDER BY a.id DESC LIMIT 6`,
       ).map((r) => ({
         at: iso(r.at),
+        key: `ninja:${r.id}`,
+        user_id: r.id,
         icon: '忍',
         text: `${who(r)} rejoint l'armée du village`,
         link: `#/ninjas/${r.id}`,
@@ -188,6 +194,8 @@ router.get(
       ...all(`SELECT a.start_at AS at, u.id, u.char_name, u.display_name, b.name, b.color FROM assignments a JOIN users u ON u.id = a.user_id JOIN battalions b ON b.id = a.battalion_id
             WHERE b.kind = 'special' AND b.visibility = 'public' ORDER BY a.start_at DESC LIMIT 6`).map((r) => ({
         at: iso(r.at),
+        key: `bat:${r.id}:${r.at}`,
+        user_id: r.id,
         icon: '旗',
         color: r.color,
         text: `${who(r)} rejoint ${r.name}`,
@@ -198,17 +206,20 @@ router.get(
         .filter((e) => eventVisible(e, req.user))
         .map((r) => ({
           at: iso(r.at),
+          key: `event:${r.id}`,
           icon: '巻',
           text: `Séance « ${r.title} » terminée${r.present ? ` · ${r.present} présent(s)` : ''}`,
           link: `#/evenements/${r.id}`,
         })),
       ...all(
         'SELECT id, title, link, created_at AS at FROM announcements WHERE battalion_id IS NULL ORDER BY created_at DESC LIMIT 4',
-      ).map((r) => ({ at: iso(r.at), icon: '告', text: r.title, link: r.link || '#/annonces' })),
+      ).map((r) => ({ key: `ann:${r.id}`, at: iso(r.at), icon: '告', text: r.title, link: r.link || '#/annonces' })),
       ...all(
         `SELECT m.at, m.nature, u.id, u.char_name, u.display_name FROM user_masteries m JOIN users u ON u.id = m.user_id ORDER BY m.at DESC LIMIT 5`,
       ).map((r) => ({
         at: iso(r.at),
+        key: `mastery:${r.id}:${r.nature}`,
+        user_id: r.id,
         icon: '極',
         text: `${who(r)} devient maître de la nature ${r.nature}`,
         link: `#/ninjas/${r.id}`,
@@ -216,6 +227,8 @@ router.get(
       ...all(`SELECT up.at, p.name, p.color, u.id, u.char_name, u.display_name FROM user_powers up JOIN powers p ON p.id = up.power_id JOIN users u ON u.id = up.user_id
             ORDER BY up.at DESC LIMIT 5`).map((r) => ({
         at: iso(r.at),
+        key: `power:${r.id}:${r.at}`,
+        user_id: r.id,
         icon: '技',
         color: r.color,
         text: `${who(r)} obtient le pouvoir « ${r.name} »`,
@@ -223,11 +236,27 @@ router.get(
       })),
     ]
       .filter((f) => f.at && f.at <= new Date(now + 60e3).toISOString())
+      .filter((f) => !hiddenKeys.has(f.key) && !hiddenUsers.has(f.user_id))
       .sort((a, b) => (a.at < b.at ? 1 : -1))
       .slice(0, 10);
     // Sections qui recrutent en ce moment (appels à candidatures ouverts)
     const calls = req.user ? require('./calls').openCalls() : [];
-    res.json({ now: nowIso, live, next, mine, feed, calls });
+    res.json({ now: nowIso, live, next, mine, feed, calls, can_hide: core.can(req.user, 'announcement.general') });
+  }),
+);
+
+// Retirer une nouvelle du fil « En ce moment au village » (erreur, compte de test…). Réversible : POST { key, hidden: false }.
+router.post(
+  '/village/feed/hide',
+  needAuth,
+  h((req, res) => {
+    if (!core.can(req.user, 'announcement.general')) throw new HttpError(403, 'Droits insuffisants');
+    const key = str(req.body.key, { max: 120, required: true, name: 'Nouvelle' });
+    const list = (getSetting('feedHidden') || []).filter((k) => k !== key);
+    if (req.body.hidden !== false) list.push(key);
+    setSetting('feedHidden', list.slice(-500));
+    core.audit(req.user, req.body.hidden === false ? 'nouvelle rétablie' : 'nouvelle retirée', key);
+    res.json({ ok: true });
   }),
 );
 

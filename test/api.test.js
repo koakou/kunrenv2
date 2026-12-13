@@ -1143,3 +1143,108 @@ test('v1.7 : classement automatique des rôles Discord par leur nom', () => {
   );
   setSetting('discordRoleMap', []);
 });
+
+test('v1.9 : retirer un compte du tableau d’honneur et une nouvelle du fil', async () => {
+  const n = await ninja('cachetest', 'Genin');
+  await admin.post(`/users/${n.id}/xp`, { amount: 5000, reason: 'test' });
+  const before = (await admin.get('/leaderboard')).data;
+  assert.ok(before.ninjas.some((x) => x.id === n.id));
+  assert.equal(before.can_hide, true);
+  // Un ninja ne peut pas retirer quelqu'un
+  assert.equal((await n.put(`/users/${n.id}/ranking`, { hidden: true })).status, 403);
+  assert.equal((await admin.put(`/users/${n.id}/ranking`, { hidden: true })).status, 200);
+  const after = (await admin.get('/leaderboard')).data;
+  assert.ok(!after.ninjas.some((x) => x.id === n.id));
+  assert.ok(after.hidden.some((x) => x.id === n.id));
+  assert.equal((await n.get('/leaderboard')).data.hidden.length, 0);
+  // Fil des nouvelles : on retire une entrée par sa clé
+  const feed = (await admin.get('/village/now')).data;
+  assert.equal(feed.can_hide, true);
+  if (feed.feed.length) {
+    const key = feed.feed[0].key;
+    assert.equal((await admin.post('/village/feed/hide', { key })).status, 200);
+    assert.ok(!(await admin.get('/village/now')).data.feed.some((f) => f.key === key));
+  }
+  assert.equal((await n.post('/village/feed/hide', { key: 'x' })).status, 403);
+  await admin.put(`/users/${n.id}/ranking`, { hidden: false });
+  assert.ok((await admin.get('/leaderboard')).data.ninjas.some((x) => x.id === n.id));
+});
+
+test('v1.9 : espace militaire séparé (pôles, salon, tableau de bord) et suppressions', async () => {
+  const me = (await admin.get('/meta')).data.me;
+  assert.ok(me.spaces.includes('militaire') && me.spaces.includes('diplomatie'));
+  const sp = (await admin.get('/spaces/militaire')).data;
+  assert.deepEqual(
+    sp.poles.map((p) => p.key),
+    ['instruction-militaire', 'reconnaissance', 'militaire'],
+  );
+  assert.ok(sp.salon_id);
+  // Les pôles militaires n'apparaissent pas dans la diplomatie, et inversement
+  assert.ok(!(await admin.get('/spaces/diplomatie')).data.poles.some((p) => p.space === 'militaire'));
+  assert.equal((await admin.get('/poles/reconnaissance')).status, 404);
+  const pole = await admin.get('/militaire/poles/reconnaissance');
+  assert.equal(pole.status, 200);
+  // Un ninja sans pôle n'entre pas ; membre d'un pôle, il entre
+  const n = await ninja('soldat1', 'Genin');
+  assert.equal((await n.get('/spaces/militaire')).status, 403);
+  assert.ok(
+    [200, 201].includes((await admin.post('/militaire/poles/reconnaissance/members', { user_id: n.id })).status),
+  );
+  const ns = await n.get('/spaces/militaire');
+  assert.equal(ns.status, 200);
+  assert.equal((await n.get('/spaces/diplomatie')).status, 403);
+  const ov = await n.get('/militaire/overview');
+  assert.equal(ov.status, 200);
+  assert.ok(ov.data.courses.some((c) => c.category === 'capture_drapeau'));
+  assert.ok((await n.get('/messages')).data.some((c) => c.space === 'militaire'));
+  // Catégories de cours militaires ajoutées
+  const cats = (await admin.get('/meta')).data.settings.courseCategories.map((c) => c.key);
+  for (const k of ['instruction_militaire', 'reconnaissance', 'capture_drapeau']) assert.ok(cats.includes(k), k);
+  // Suppression d'une opération et d'une séance créées par erreur
+  const op = await admin.post('/operations', { kind: 'mission', name: 'Erreur de saisie' });
+  assert.equal(op.status, 201, JSON.stringify(op.data));
+  assert.equal((await admin.del(`/operations/${op.data.id}`, { confirm: 'mauvais' })).status, 400);
+  assert.equal((await admin.del(`/operations/${op.data.id}`, { confirm: 'Erreur de saisie' })).status, 200);
+  assert.equal((await admin.get(`/operations/${op.data.id}`)).status, 404);
+  const ev = await admin.post('/events', {
+    title: 'Séance en double',
+    starts_at: new Date(Date.now() + 864e5).toISOString(),
+  });
+  assert.equal(ev.status, 201);
+  assert.equal((await admin.del(`/events/${ev.data.id}`)).status, 200);
+  assert.equal((await admin.get(`/events/${ev.data.id}`)).status, 404);
+});
+
+test('v1.9 : captures comptées par ninja et suivi de l’implication', async () => {
+  const a = await ninja('capteur1', 'Genin');
+  const b = await ninja('capteur2', 'Genin');
+  const xp0 = (await admin.get(`/users/${a.id}`)).data.xp;
+  // Un simple ninja n'enregistre pas de captures
+  assert.equal((await a.post('/captures', { user_ids: [a.id], kind: 'drapeau' })).status, 403);
+  const r = await admin.post('/captures', { user_ids: [a.id, b.id], kind: 'drapeau', count: 2, note: 'Partie test' });
+  assert.equal(r.status, 201, JSON.stringify(r.data));
+  assert.equal(r.data.created, 4);
+  await admin.post('/captures', { user_ids: [a.id], kind: 'cible' });
+  const prof = (await admin.get(`/users/${a.id}`)).data;
+  assert.deepEqual(prof.stats.captures, { drapeau: 2, cible: 1, autre: 0, total: 3 });
+  assert.equal(prof.xp, xp0 + 30);
+  assert.ok((await a.get('/notifications')).data.some((n) => n.title.includes('capture')));
+  const board = (await a.get('/captures/board?periode=30')).data;
+  assert.equal(board.rows[0].id, a.id);
+  assert.equal(board.rows[0].total, 3);
+  // Retrait d'une capture saisie par erreur : les points sont repris
+  const list = (await admin.get(`/captures?user=${a.id}`)).data.list;
+  assert.equal((await admin.del(`/captures/${list[0].id}`)).status, 200);
+  assert.equal((await admin.get(`/users/${a.id}`)).data.xp, xp0 + 20);
+  // Implication : réservé à l'encadrement, score et niveau calculés
+  assert.equal((await a.get('/involvement')).status, 403);
+  const inv = (await admin.get('/involvement?periode=30')).data;
+  const rowA = inv.rows.find((x) => x.id === a.id);
+  assert.equal(rowA.captures, 2);
+  assert.equal(rowA.score, 4);
+  assert.ok(['peu_actif', 'inactif', 'actif', 'tres_actif'].includes(rowA.level));
+  assert.equal(
+    Object.values(inv.summary).reduce((x, y) => x + y, 0),
+    inv.rows.length,
+  );
+});
