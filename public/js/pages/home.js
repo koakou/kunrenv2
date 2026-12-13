@@ -17,6 +17,9 @@ import {
   toast,
   fail,
   on,
+  glyph,
+  ico,
+  batEmblem,
 } from '../lib.js';
 import { pushStatus, pushControl } from '../push.js';
 
@@ -62,13 +65,13 @@ export async function render(main) {
       ${steps(me)}
       <div class="hero-cta">${cta}</div>
     </div>
-    <div class="hero-art" aria-hidden="true"><div class="leaf"></div><div class="leaf l2"></div><span>火</span></div>
+    <div class="hero-art" aria-hidden="true"><div class="leaf"></div><div class="leaf l2"></div><span>${ico('shuriken')}</span></div>
   </section>
   <section class="village-stats">
-    <div><b data-count="${board.ninjas.length}">${board.ninjas.length}</b><small>ninjas en service</small></div>
-    <div><b data-count="${bats.length}">${bats.length}</b><small>bataillons</small></div>
-    <div><b data-count="${next.length}">${next.length}</b><small>cours à venir</small></div>
-    <div><b data-count="${totalXp}">${totalXp.toLocaleString('fr-FR')}</b><small>points de mérite gagnés</small></div>
+    <div>${ico('ninja-head', 'vs-ico')}<b data-count="${board.ninjas.length}">${board.ninjas.length}</b><small>ninjas en service</small></div>
+    <div>${ico('vertical-banner', 'vs-ico')}<b data-count="${bats.length}">${bats.length}</b><small>bataillons</small></div>
+    <div>${ico('scroll-unfurled', 'vs-ico')}<b data-count="${next.length}">${next.length}</b><small>cours à venir</small></div>
+    <div>${ico('laurels-trophy', 'vs-ico')}<b data-count="${totalXp}">${totalXp.toLocaleString('fr-FR')}</b><small>points de mérite gagnés</small></div>
   </section>
   <div id="push-invite"></div>
   <section class="village-now" id="village-now" aria-live="polite"><div class="loading"><span class="spinner"></span>Le village s'éveille…</div></section>
@@ -130,8 +133,8 @@ export async function render(main) {
   <section class="mt-l">
     <header class="section-head"><h2>Les bataillons</h2><a href="#/bataillons">Tous les bataillons</a></header>
     <div class="bat-grid">${bats.slice(0, 8).map(
-      (b) => html`<a class="bat-card" href="#/bataillons/${b.id}" style="--c:${b.color}">
-      <span class="bat-kind">${b.kind === 'base' ? 'Bataillon de base' : 'Spécialisé'}</span><b>${b.name}</b>
+      (b) => html`<a class="bat-card" href="#/bataillons/${b.id}" style="--c:${b.color}">${batEmblem(b)}
+      <span class="bat-kind">${b.sigle ? html`<b class="sigle">${b.sigle}</b>` : ''}${b.kind === 'base' ? 'Bataillon de base' : b.category || 'Spécialisé'}</span><b>${b.name}</b>
       <small>${b.members != null ? `${b.members} membre(s)` : ''}${b.chief ? ` · Chef : ${b.chief}` : ''}</small></a>`,
     )}</div>
   </section>`,
@@ -146,7 +149,7 @@ export async function render(main) {
         if (st !== 'off' || !box) return;
         mount(
           box,
-          html`<section class="card push-invite"><span class="pi-ico" aria-hidden="true">知</span><div class="grow"><b>Ne rate plus rien</b><div id="pi-ctl"></div></div>
+          html`<section class="card push-invite"><span class="pi-ico" aria-hidden="true">${glyph('知')}</span><div class="grow"><b>Ne rate plus rien</b><div id="pi-ctl"></div></div>
         <button class="icon-btn" id="pi-close" aria-label="Plus tard" title="Plus tard">✕</button></section>`,
         );
         pushControl(box.querySelector('#pi-ctl'), { compact: true, onDone: () => mount(box, '') });
@@ -198,7 +201,7 @@ async function villageNow(box) {
   mount(
     box,
     html`<div class="now-main">
-      <header class="now-head"><span class="now-kanji" aria-hidden="true">今</span><div><p class="eyebrow">En ce moment au village</p>
+      <header class="now-head"><span class="now-kanji" aria-hidden="true">${glyph('今')}</span><div><p class="eyebrow">En ce moment au village</p>
         <h2>${live.length ? `${live.length} séance${live.length > 1 ? 's' : ''} en cours` : next.length ? 'Prochains rendez-vous' : 'Calme plat au village'}</h2></div></header>
       <div class="now-items">
         ${live.map(
@@ -221,7 +224,7 @@ async function villageNow(box) {
         calls.length
           ? html`<div class="now-calls"><h3>Ils recrutent</h3>${calls.map(
               (c) => html`<a class="now-call" href="#/appels/${c.id}">
-        <span class="now-seal" aria-hidden="true">${c.icon || '募'}</span><div class="grow"><b>${c.section}</b><small>${c.title}${c.min_grade ? ` · ${c.min_grade} minimum` : ''}${c.closes_at ? ` · jusqu'au ${fmtDate(c.closes_at)}` : ''}</small></div>
+        <span class="now-seal" aria-hidden="true">${glyph(c.icon || '募')}</span><div class="grow"><b>${c.section}</b><small>${c.title}${c.min_grade ? ` · ${c.min_grade} minimum` : ''}${c.closes_at ? ` · jusqu'au ${fmtDate(c.closes_at)}` : ''}</small></div>
         <span class="now-go" aria-hidden="true">→</span></a>`,
             )}</div>`
           : ''
@@ -229,7 +232,7 @@ async function villageNow(box) {
     <div class="now-feed"><h3>Nouvelles du village</h3>
       ${
         feed.length
-          ? html`<ul class="now-list">${feed.map((f) => html`<li><span class="now-ico" style="${f.color ? `--c:${f.color}` : ''}">${f.icon}</span><div><a href="${f.link}">${f.text}</a><small>${ago(f.at)}</small></div></li>`)}</ul>`
+          ? html`<ul class="now-list">${feed.map((f) => html`<li><span class="now-ico" style="${f.color ? `--c:${f.color}` : ''}">${glyph(f.icon)}</span><div><a href="${f.link}">${f.text}</a><small>${ago(f.at)}</small></div></li>`)}</ul>`
           : html`<p class="muted small">Pas encore de nouvelles.</p>`
       }</div>`,
   );

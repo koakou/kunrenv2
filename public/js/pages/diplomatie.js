@@ -18,6 +18,7 @@ import {
   empty,
   ago,
   nl2br,
+  glyph,
 } from '../lib.js';
 import { lockerSummary } from './locker.js';
 
@@ -98,7 +99,7 @@ export async function overview(main, { isCurrent }) {
             (
               p,
             ) => html`<a class="pole-card" href="#/diplomatie/poles/${p.key}" style="--c:${p.color || 'var(--accent)'}">
-            <span class="pole-ico">${p.icon || '◆'}</span><div class="grow"><h3>${p.name}</h3><p class="muted small clamp">${p.description || ''}</p>
+            <span class="pole-ico">${glyph(p.icon || '外')}</span><div class="grow"><h3>${p.name}</h3><p class="muted small clamp">${p.description || ''}</p>
             <small>${p.members} membre(s) · <span class="ok-text">${p.online} en ligne</span> · ${p.week} action(s) cette semaine</small></div>
             ${p.access.rank ? rankPill(p.access.rank) : p.visibility === 'prive' ? pill('Privé') : ''}</a>`,
           )}</div></section>
@@ -174,7 +175,7 @@ export async function pole(main, { key, isCurrent }) {
     main,
     html`<section class="page" data-live style="--c:${p.color || 'var(--accent)'}">
     <a class="back" href="#/diplomatie">← Diplomatie</a>
-    <header class="page-head pole-head"><div class="row"><span class="pole-ico big">${p.icon || '◆'}</span><div><p class="eyebrow">Pôle${p.visibility === 'prive' ? ' privé' : ''}</p><h1>${p.name}</h1><p class="muted">${p.description || ''}</p></div></div>
+    <header class="page-head pole-head"><div class="row"><span class="pole-ico big">${glyph(p.icon || '外')}</span><div><p class="eyebrow">Pôle${p.visibility === 'prive' ? ' privé' : ''}</p><h1>${p.name}</h1><p class="muted">${p.description || ''}</p></div></div>
       <div class="row wrap">${a.rank ? rankPill(a.rank) : ''}
         ${p.conversation_id ? html`<a class="btn small" href="#/messages/${p.conversation_id}">Salon du pôle</a>` : ''}
         ${a.addMembers ? html`<button class="btn primary small" id="add">Ajouter un membre</button>` : ''}

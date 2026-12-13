@@ -1,5 +1,5 @@
 // Calendrier mensuel des cours, entraînements et opérations, avec abonnement .ics.
-import { api, state, html, mount, options, fmtTime, toast, fail, modal, isNinja } from '../lib.js';
+import { api, state, html, mount, options, fmtTime, toast, fail, modal, isNinja, glyph } from '../lib.js';
 
 const DAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
 
@@ -52,7 +52,7 @@ export async function render(main, { query }) {
         .slice(0, 4)
         .map((e) =>
           e.type === 'op'
-            ? html`<a class="cal-ev op" href="#/operations/${e.id}"><b class="kanji-inline">戦</b> ${e.name}</a>`
+            ? html`<a class="cal-ev op" href="#/operations/${e.id}">${glyph('戦')} ${e.name}</a>`
             : html`<a class="cal-ev ${e.my_status ? 'mine' : ''}" style="--c:${e.battalion_color || 'var(--accent)'}" href="#/evenements/${e.id}" title="${e.title}">${fmtTime(e.starts_at)} ${e.title}</a>`,
         )}
       ${items.length > 4 ? html`<span class="muted small">+${items.length - 4}</span>` : ''}</div>`);

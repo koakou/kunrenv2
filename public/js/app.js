@@ -1,5 +1,5 @@
 // Point d'entrée : chargement de la session, menu selon les droits, routeur.
-import { api, state, html, raw, mount, can, isNinja, leads, avatar, toast, loading, esc, icon } from './lib.js';
+import { api, state, html, raw, mount, can, isNinja, leads, avatar, toast, loading, esc, icon, glyph } from './lib.js';
 import * as home from './pages/home.js';
 import * as auth from './pages/auth.js';
 import * as courses from './pages/courses.js';
@@ -214,7 +214,7 @@ function layout() {
   return html`
   <a class="skip" href="#main">Aller au contenu</a>
   <header class="topbar">
-    <button class="icon-btn menu-btn" id="menu-btn" aria-label="Menu">☰</button>
+    <button class="icon-btn menu-btn" id="menu-btn" aria-label="Menu">${icon('menu')}</button>
     ${
       space
         ? html`<a class="brand" href="#/diplomatie"><span class="seal">和</span><span><b>DIPLOMATIE</b><small>${s.siteName} · ${s.village}</small></span></a>`
@@ -222,7 +222,7 @@ function layout() {
     }
     <button class="search-btn" data-palette type="button" aria-label="Recherche rapide"><span>⌕</span><span class="search-label">Rechercher…</span><kbd>Ctrl K</kbd></button>
     <div class="top-actions">
-      <button class="icon-btn" id="theme-btn" aria-label="Changer de thème" title="Clair / sombre">☾</button>
+      <button class="icon-btn" id="theme-btn" aria-label="Changer de thème" title="Clair / sombre">${icon('moon')}</button>
       ${
         me
           ? html`
@@ -235,15 +235,15 @@ function layout() {
   <aside class="sidebar" id="sidebar">
     ${groups.map(
       (gr) => html`<nav class="nav-group">${gr.title ? html`<h3>${gr.title}</h3>` : ''}
-      ${gr.items.map((i) => html`<a href="${i.href}" data-key="${i.key}" class="${i.key === current ? 'on' : ''}"><span class="ico">${i.icon}</span>${i.label}${i.badge ? html`<span class="nav-badge">${i.badge > 99 ? '99+' : i.badge}</span>` : ''}</a>`)}</nav>`,
+      ${gr.items.map((i) => html`<a href="${i.href}" data-key="${i.key}" class="${i.key === current ? 'on' : ''}"><span class="ico">${glyph(i.icon)}</span>${i.label}${i.badge ? html`<span class="nav-badge">${i.badge > 99 ? '99+' : i.badge}</span>` : ''}</a>`)}</nav>`,
     )}
     ${me ? html`<button class="nav-logout" id="logout-btn">Se déconnecter</button>` : ''}
-    <p class="side-foot">${s.siteName} · ${s.village}</p>
+    <p class="side-foot">${s.siteName} · ${s.village}${state.meta.version ? ` · v${state.meta.version}` : ''}<br><a href="https://game-icons.net" target="_blank" rel="noopener">Icônes : Game Icons (CC BY 3.0)</a></p>
   </aside>
   <div class="banners">${s.maintenance ? html`<div class="maint-banner">Mode maintenance actif : ${s.maintenanceMessage}</div>` : ''}${flashBanner()}</div>
   <main id="main" tabindex="-1"></main>
   <nav class="bottom-nav" aria-label="Navigation">
-    ${bottom.map((i) => html`<a href="${i.href}" data-key="${i.key}" class="${i.key === current ? 'on' : ''}"><span>${i.icon}</span>${i.label}</a>`)}
+    ${bottom.map((i) => html`<a href="${i.href}" data-key="${i.key}" class="${i.key === current ? 'on' : ''}"><span>${glyph(i.icon)}</span>${i.label}</a>`)}
   </nav>`;
 }
 
@@ -254,9 +254,9 @@ function flashBanner() {
   if (!f || localStorage.getItem(FLASH_KEY) === String(f.id)) return '';
   const link = f.link || (f.battalion_id ? `#/bataillons/${f.battalion_id}` : '#/annonces');
   const body = (f.body || '').replace(/\s+/g, ' ').trim();
-  return html`<div class="flash-banner" role="status"><span class="flash-ico" aria-hidden="true">告</span>
+  return html`<div class="flash-banner" role="status"><span class="flash-ico" aria-hidden="true">${glyph('告')}</span>
     <a href="${link}" class="grow"><b>${f.battalion ? `${f.battalion} · ` : ''}${f.title}</b>${body ? html`<span>${body.length > 140 ? body.slice(0, 138) + '…' : body}</span>` : ''}</a>
-    <button class="icon-btn" data-flash-close="${f.id}" aria-label="Masquer l'annonce">✕</button></div>`;
+    <button class="icon-btn" data-flash-close="${f.id}" aria-label="Masquer l'annonce">${icon('x')}</button></div>`;
 }
 
 async function loadMeta() {
@@ -383,8 +383,17 @@ export async function route() {
     main.classList.remove('enter');
     void main.offsetWidth;
     main.classList.add('enter');
+    markPageHead(main);
     reveal(main);
   }
+}
+
+/** Reprend l'icône de la rubrique (menu de gauche) devant le titre de la page. */
+function markPageHead(main) {
+  const svg = document.querySelector('.sidebar a.on .ico svg');
+  const h1 = main.querySelector('.page-head h1');
+  if (!svg || !h1 || h1.querySelector('.ph-ico')) return;
+  h1.insertAdjacentHTML('afterbegin', `<span class="ph-ico" aria-hidden="true">${svg.outerHTML}</span>`);
 }
 
 async function pollUnread() {

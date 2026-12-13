@@ -26,6 +26,7 @@ import {
   opKinds,
   opKind,
   opLabel,
+  opBadge,
 } from '../lib.js';
 
 export async function list(main) {
@@ -34,7 +35,7 @@ export async function list(main) {
   const active = ops.filter((o) => ['planifiee', 'en_cours'].includes(o.status));
   const past = ops.filter((o) => !['planifiee', 'en_cours'].includes(o.status));
   const row = (o) => html`<a class="op-card op-${o.kind} st-${o.status}" href="#/operations/${o.id}">
-    <div class="row between"><span class="row"><span class="pill">${opLabel(o.kind)}</span>${o.rank ? html`<span class="pill rank-pill">Rang ${o.rank}</span>` : ''}</span>${status(o.status)}</div>
+    <div class="row between"><span class="row"><span class="pill">${opBadge(o.kind)}</span>${o.rank ? html`<span class="pill rank-pill">Rang ${o.rank}</span>` : ''}</span>${status(o.status)}</div>
     <h3>${o.name}</h3><p class="muted small">${fmtDateTime(o.starts_at)}${o.location ? ' · ' + o.location : ''}</p>
     ${opKind(o.kind).target && o.target_name ? html`<p class="small">Cible : <b>${o.target_name}</b> ${o.target_status ? status(o.target_status) : ''}</p>` : ''}
     <div class="tags">${o.battalions.map((b) => html`<span class="bat-tag" style="--c:${b.color}">${b.name}</span>`)}</div>
@@ -113,7 +114,7 @@ export async function detail(main, { id }) {
     main,
     html`<section class="page">
     <a class="back" href="#/operations">← Opérations</a>
-    <header class="page-head op-head op-${o.kind}"><div><p class="eyebrow">${opLabel(o.kind)} · déclarée par ${o.author || '—'}</p><h1>${o.name}</h1>
+    <header class="page-head op-head op-${o.kind}"><div><p class="eyebrow">${opBadge(o.kind)} · déclarée par ${o.author || '—'}</p><h1>${o.name}</h1>
       <p class="muted">${fmtDateTime(o.starts_at)}${o.location ? ' · ' + o.location : ''}${o.rank ? ` · mission de rang ${o.rank}` : ''}${o.order_id ? html` · <a href="#/ordres/${o.order_id}">sur ordre du Conseil</a>` : ''}</p><div class="row">${status(o.status)}${opKind(o.kind).target && o.target_status ? status(o.target_status) : ''}</div></div>
       <div class="row wrap">
         ${o.my && open ? html`<button class="btn ${o.my.response === 'present' ? 'primary' : 'ghost'}" data-respond="present">Je serai présent</button><button class="btn ${o.my.response === 'absent' ? 'danger' : 'ghost'}" data-respond="absent">Absent</button>` : ''}

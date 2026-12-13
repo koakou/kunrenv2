@@ -20,6 +20,7 @@ import {
   options,
   userPicker,
   on,
+  glyph,
 } from '../lib.js';
 
 const ICONS = ['募', '戦', '和', '師', '眼', '令', '盟', '判', '旗', '忍', '炎', '風'];
@@ -62,7 +63,7 @@ function facts(c) {
 }
 
 const card = (c) => html`<a class="call-card st-${c.status}${c.open ? ' is-open' : ''}" href="#/appels/${c.id}">
-  <span class="call-seal" aria-hidden="true">${c.icon || '募'}</span>
+  <span class="call-seal" aria-hidden="true">${glyph(c.icon || '募')}</span>
   <div class="call-body"><p class="lc-kind">${c.section}</p><h3>${c.title}</h3>
     ${c.body ? html`<p class="call-excerpt">${excerpt(c.body, 160)}</p>` : ''}
     <div class="call-facts">${facts(c)}</div></div>
@@ -103,7 +104,7 @@ export async function page(main, { id }) {
     main,
     html`<section class="page">
     <a class="back" href="#/appels">← Appels à candidatures</a>
-    <header class="li-head"><span class="li-ico" aria-hidden="true">${c.icon || '募'}</span>
+    <header class="li-head"><span class="li-ico" aria-hidden="true">${glyph(c.icon || '募')}</span>
       <div class="grow"><p class="eyebrow">${c.section}</p><h1>${c.title}</h1>
         <div class="call-facts">${callPill(c)}${facts(c)}${c.published_at ? html`<span class="fact">Publié ${ago(c.published_at)}</span>` : ''}</div></div></header>
     ${c.can_manage ? manageBar(c) : ''}

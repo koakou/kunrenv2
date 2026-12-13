@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 1.8.0 – décembre 2026
+- **Icônes illustrées** : les kanji et emojis du menu, des titres de page, des types d'opération, des natures, des distinctions, des pôles et des casiers sont remplacés par de vraies icônes (jeu « Game Icons », libre de droits sous CC BY 3.0). Elles prennent la couleur du thème, en sombre comme en clair. Les anciens symboles enregistrés restent reconnus et sont convertis à l'affichage.
+- Administration : les champs « Icône » proposent la liste des icônes disponibles, avec aperçu.
+- **Finitions** : chaque page affiche l'icône de sa rubrique dans un sceau à côté du titre. Les cartes de bataillon portent l'emblème de leur catégorie ou de leur nature. L'accueil a un shuriken animé et des chiffres illustrés. Le survol des cartes est plus net, et le tableau des bataillons du Conseil a des colonnes alignées.
+- Pour les développeurs : `public/js/icons.js` liste les icônes, et `npm run icons` regénère `public/img/icons.svg`.
+
 ## 1.7.0 – décembre 2026
 - **Conseil stratégique** (`#/conseil`, réservé à ses membres) : lieu de rencontre et de commandement.
   - Vue d'ensemble : ordres en cours, réunions à venir, votes ouverts, tableau des bataillons (effectif, ordres actifs), salon de discussion du Conseil.

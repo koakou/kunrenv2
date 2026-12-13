@@ -21,6 +21,7 @@ import {
   empty,
   ago,
   nl2br,
+  glyph,
 } from '../lib.js';
 import { runSeance, timeline, stepsTotal } from '../seance.js';
 import { eventForm } from './courses.js';
@@ -219,7 +220,7 @@ function cardMeta(it) {
 function card(it, { owner = false } = {}) {
   const k = kindInfo(it.kind, it.type);
   return html`<a class="locker-card st-${it.status}" href="${base(it.space)}/${it.id}" data-title="${it.title.toLowerCase()}">
-    <div class="lc-top"><span class="lc-ico">${k.icon}</span><span class="lc-kind">${k.label}</span>${stPill(it.status, it.space)}</div>
+    <div class="lc-top"><span class="lc-ico">${glyph(k.icon)}</span><span class="lc-kind">${k.label}</span>${stPill(it.status, it.space)}</div>
     <h3>${it.title}</h3>
     <p class="muted small">${cardMeta(it)}</p>
     ${it.status === 'a_revoir' && it.review_note ? html`<p class="lc-note">✏ ${it.review_note}</p>` : ''}
@@ -294,7 +295,7 @@ async function board(main, { space, query = {} }) {
         <div class="lc-list">${list.length ? list.map((it) => card(it)) : html`<p class="lc-empty">${hint}</p>`}</div></section>`;
           })}</div>`
         : html`<section class="card locker-welcome mt"><h2>Ton casier est vide</h2><p class="muted">Choisis un modèle pour commencer. Tout reste privé tant que tu ne décides pas de le ${dip ? 'proposer' : 'partager'}.</p>
-      <div class="tpl-grid">${TEMPLATES[space].map((t) => html`<button type="button" class="tpl" data-tpl="${t.key}"><span class="tpl-ico">${t.icon}</span><b>${t.label}</b><small>${t.desc}</small></button>`)}</div></section>`
+      <div class="tpl-grid">${TEMPLATES[space].map((t) => html`<button type="button" class="tpl" data-tpl="${t.key}"><span class="tpl-ico">${glyph(t.icon)}</span><b>${t.label}</b><small>${t.desc}</small></button>`)}</div></section>`
     }
     <section class="mt-l"><header class="section-head"><h2>${dip ? 'Validé dans mes pôles' : "Bibliothèque de l'instruction"}</h2></header>
       <p class="muted small">${dip ? 'Les préparations validées des autres membres de tes pôles.' : 'Les fiches que les autres instructeurs ont partagées. Copie-les dans ton casier pour les adapter.'}</p>
@@ -323,7 +324,7 @@ export function createForm(space, preset) {
   const m = modal(
     'Nouvelle fiche',
     html`<form class="form" id="lc-f">
-    <fieldset class="field"><legend>Modèle de départ</legend><div class="tpl-grid">${tpls.map((t) => html`<label class="tpl"><input type="radio" name="tpl" value="${t.key}" ${t.key === preset ? raw('checked') : ''}><span class="tpl-ico">${t.icon}</span><b>${t.label}</b><small>${t.desc}</small></label>`)}</div></fieldset>
+    <fieldset class="field"><legend>Modèle de départ</legend><div class="tpl-grid">${tpls.map((t) => html`<label class="tpl"><input type="radio" name="tpl" value="${t.key}" ${t.key === preset ? raw('checked') : ''}><span class="tpl-ico">${glyph(t.icon)}</span><b>${t.label}</b><small>${t.desc}</small></label>`)}</div></fieldset>
     <label class="field"><span>Titre</span><input name="title" required maxlength="140" placeholder="${space === 'diplomatie' ? 'Ex. : Préparer une rencontre avec un village voisin' : 'Ex. : Lecture de terrain et pistage'}"></label>
     <div class="actions"><button class="btn ghost" type="button" data-close>Annuler</button><button class="btn primary" type="submit">Créer la fiche</button></div></form>`,
     { wide: true },
@@ -440,7 +441,7 @@ function editor(main, it) {
     html`<section class="page locker-item">
     <a class="back" href="${base(space)}">← Mon casier</a>
     <header class="li-head">
-      <span class="li-ico" id="li-ico">${k.icon}</span>
+      <span class="li-ico" id="li-ico">${glyph(k.icon)}</span>
       <div class="grow">
         <p class="eyebrow"><span id="li-kind">${k.label}</span> · <span id="li-status">${stPill(status, space)}</span></p>
         <textarea class="title-input" id="li-title" rows="1" maxlength="140" aria-label="Titre de la fiche">${title}</textarea>
@@ -526,7 +527,7 @@ function editor(main, it) {
     if ($('#steps-total')) $('#steps-total').textContent = stepsTotal(data.etapes);
     if (it.kind === 'preparation') {
       const kk = kindInfo('preparation', data.type);
-      $('#li-ico').textContent = kk.icon;
+      $('#li-ico').innerHTML = String(glyph(kk.icon));
       $('#li-kind').textContent = kk.label;
       const dur = form.querySelector('[name=duree]');
       if (dur) dur.placeholder = stepsTotal(data.etapes) || 60;
@@ -778,7 +779,7 @@ function reader(main, it) {
     main,
     html`<section class="page locker-item">
     <a class="back" href="${base(space)}">← ${c.own ? 'Mon casier' : 'Casier'}</a>
-    <header class="li-head"><span class="li-ico">${k.icon}</span><div class="grow">
+    <header class="li-head"><span class="li-ico">${glyph(k.icon)}</span><div class="grow">
       <p class="eyebrow">${k.label} · ${stPill(it.status, space)}${it.pole && space === 'diplomatie' ? html` · ${it.pole_icon || ''} ${it.pole}` : ''}</p>
       <h1>${it.title}</h1>
       <p class="li-by">${avatar(it, 22)}<span>${owner}</span><span class="muted">· modifiée ${ago(it.updated_at)}${prep && d.duree ? ` · ${d.duree} min` : ''}${prep && d.public ? ` · pour ${d.public}` : ''}</span></p>
@@ -857,14 +858,14 @@ function reader(main, it) {
 export function lockerSummary(d, space) {
   const mine = d.mine;
   const recent = mine.slice(0, 3);
-  return html`<section class="card locker-summary"><div class="card-head"><h2><span class="lc-ico">箱</span> Mon casier</h2><a href="${base(space)}">Ouvrir →</a></div>
+  return html`<section class="card locker-summary"><div class="card-head"><h2><span class="lc-ico">${glyph('箱')}</span> Mon casier</h2><a href="${base(space)}">Ouvrir →</a></div>
     ${
       mine.length
         ? html`<p class="muted small">${mine.length} fiche(s) · ${mine.filter((i) => i.status === 'prete').length} prête(s)${d.reviews.length ? html` · <b class="warn-text">${d.reviews.length} à relire</b>` : ''}</p>
       <ul class="ls-list">${recent.map(
         (
           it,
-        ) => html`<li><a href="${base(space)}/${it.id}"><span class="lc-ico">${kindInfo(it.kind, it.type).icon}</span><span class="grow"><b>${it.title}</b><small>${statusLabel(it.status, space)} · ${ago(it.updated_at)}</small></span>
+        ) => html`<li><a href="${base(space)}/${it.id}"><span class="lc-ico">${glyph(kindInfo(it.kind, it.type).icon)}</span><span class="grow"><b>${it.title}</b><small>${statusLabel(it.status, space)} · ${ago(it.updated_at)}</small></span>
         ${it.kind === 'note' ? '' : html`<span class="ls-pct"><span class="progress"><i style="width:${it.progress}%"></i></span><small>${it.progress} %</small></span>`}</a></li>`,
       )}</ul>`
         : html`<p class="muted small">Prépare tes ${space === 'diplomatie' ? 'formations' : 'cours'} ici sans rien publier.</p>`

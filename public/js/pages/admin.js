@@ -23,6 +23,9 @@ import {
   on,
   subnav,
   batTag,
+  glyph,
+  iconInput,
+  iconDatalist,
 } from '../lib.js';
 import { refreshMe } from '../app.js';
 import { battalionForm, announceForm, deleteBattalion } from './battalions.js';
@@ -362,21 +365,21 @@ async function categories(box, data) {
     box,
     html`<p class="muted">Ajoute, renomme, réordonne ou supprime les éléments de chaque liste. Les changements s'appliquent tout de suite sur tout le site.
     Renommer un grade, une nature ou une voie met aussi à jour les fiches qui l'utilisent.</p>
-    <div class="lists-grid">${lists.map(
+    ${iconDatalist()}<div class="lists-grid">${lists.map(
       (l) => html`<section class="card list-card" data-list="${l.key}">
       <header class="card-head"><h2>${l.label}</h2><span class="muted small">${l.items.length} élément(s)</span></header>
       <p class="muted small">${l.help}</p>
       <ul class="list-items">${l.items.map(
         (it, i) => html`<li data-value="${val(l, it)}">
         <span class="order"><button type="button" class="icon-btn" data-up title="Monter" ${i === 0 ? raw('disabled') : ''}>↑</button><button type="button" class="icon-btn" data-down title="Descendre" ${i === l.items.length - 1 ? raw('disabled') : ''}>↓</button></span>
-        ${l.icons ? html`<input class="ico" data-f="icon" value="${it.icon || ''}" maxlength="4" aria-label="Icône">` : ''}
+        ${l.icons ? iconInput('data-f="icon"', it.icon || '') : ''}
         <input class="grow" data-f="label" value="${lab(l, it)}" maxlength="60" aria-label="Nom">
         ${l.target ? html`<label class="check small" title="Ajoute le suivi d'une cible (en fuite, capturée…)"><input type="checkbox" data-f="target" ${it.target ? raw('checked') : ''}><span>Cible</span></label>` : ''}
         <span class="pill small" title="Fiches, cours ou opérations qui utilisent cet élément">${l.usage[val(l, it)] || 0}</span>
         <button type="button" class="icon-btn ok-btn" data-save title="Enregistrer le nom">✓</button>
         <button type="button" class="icon-btn" data-del title="Supprimer">✕</button></li>`,
       )}</ul>
-      <form class="row add-item" data-add>${l.icons ? html`<input class="ico" name="icon" placeholder="◆" maxlength="4">` : ''}<input name="label" class="grow" placeholder="Nouvel élément…" maxlength="60" required>
+      <form class="row add-item" data-add>${l.icons ? iconInput('name="icon"') : ''}<input name="label" class="grow" placeholder="Nouvel élément…" maxlength="60" required>
         ${l.target ? html`<label class="check small"><input type="checkbox" name="target"><span>Cible</span></label>` : ''}<button class="btn primary small" type="submit">Ajouter</button></form>
     </section>`,
     )}</div>`,
@@ -896,15 +899,15 @@ async function distinctions(box) {
     <tbody>${list.map(
       (
         b,
-      ) => html`<tr><td class="big-ico">${b.icon}</td><td><b>${b.name}</b><br><small class="muted">${b.description || ''}</small></td><td class="small">${RULE[b.rule_type || '']}${b.rule_value ? ' ≥ ' + b.rule_value : ''}</td><td>${b.holders}</td>
+      ) => html`<tr><td class="big-ico">${glyph(b.icon)}</td><td><b>${b.name}</b><br><small class="muted">${b.description || ''}</small></td><td class="small">${RULE[b.rule_type || '']}${b.rule_value ? ' ≥ ' + b.rule_value : ''}</td><td>${b.holders}</td>
       <td class="row nowrap"><button class="btn small ghost" data-edit="${b.id}">Modifier</button><button class="icon-btn" data-del="${b.id}">✕</button></td></tr>`,
     )}</tbody></table></div>`,
   );
   const form = (b) => {
     const m = modal(
       b ? 'Modifier la distinction' : 'Nouvelle distinction',
-      html`<form class="form" id="bf"><div class="grid-3">
-      <label class="field"><span>Icône</span><input name="icon" maxlength="8" value="${b ? b.icon : '🎖'}"></label>
+      html`<form class="form" id="bf">${iconDatalist()}<div class="grid-3">
+      <label class="field"><span>Icône</span>${iconInput('name="icon"', b ? b.icon : 'medal')}</label>
       <label class="field"><span>Nom</span><input name="name" required value="${b ? b.name : ''}"></label>
       <label class="field"><span>Règle</span><select name="rule_type">${options(Object.keys(RULE), b ? b.rule_type || '' : '', { label: (k) => RULE[k] })}</select></label>
       <label class="field"><span>Seuil</span><input type="number" name="rule_value" data-num min="1" value="${b ? (b.rule_value ?? '') : ''}"></label></div>

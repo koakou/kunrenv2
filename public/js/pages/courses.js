@@ -33,6 +33,7 @@ import {
   userPicker,
   on,
   tabs,
+  glyph,
 } from '../lib.js';
 import { runSeance, timeline, stepsTotal } from '../seance.js';
 
@@ -311,8 +312,8 @@ export async function event(main, { id }) {
           <td><div class="seg"><button class="${p.presence === 'present' ? 'on ok' : ''}" data-presence="present">Présent</button><button class="${p.presence === 'absent' ? 'on bad' : ''}" data-presence="absent">Absent</button></div></td>
           <td><select data-note>${options(scale, p.note, { empty: '—' })}</select></td>
           <td><input data-comment value="${p.comment || ''}" placeholder="Remarque…" maxlength="1000"></td>
-          <td class="row nowrap">${can('scouting.write') ? html`<button class="icon-btn" title="Signaler sur le parchemin" data-scout="${p.user_id}">眼</button>` : ''}
-            ${can('assignment.edit') ? html`<button class="icon-btn" title="Placer dans un bataillon" data-place="${p.user_id}">旗</button>` : ''}</td>
+          <td class="row nowrap">${can('scouting.write') ? html`<button class="icon-btn" title="Signaler sur le parchemin" data-scout="${p.user_id}">${glyph('眼')}</button>` : ''}
+            ${can('assignment.edit') ? html`<button class="icon-btn" title="Placer dans un bataillon" data-place="${p.user_id}">${glyph('旗')}</button>` : ''}</td>
         </tr>`,
         )}</tbody></table></div>`
           : empty("Personne n'est inscrit pour l'instant.")

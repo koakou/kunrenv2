@@ -170,7 +170,7 @@ function add(name, body) {
     if (d.icons)
       it.icon = String(body.icon || '')
         .trim()
-        .slice(0, 4);
+        .slice(0, 40);
     if (d.target) it.target = !!body.target;
     list.push(it);
   } else list.push(label);
@@ -192,7 +192,7 @@ function rename(name, body) {
     if (d.icons && 'icon' in body)
       list[i].icon = String(body.icon || '')
         .trim()
-        .slice(0, 4);
+        .slice(0, 40);
     if (d.target && 'target' in body) list[i].target = !!body.target;
     setSetting(name, list);
     return { list, updated: 0 };

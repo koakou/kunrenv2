@@ -1,6 +1,6 @@
 // Effets visuels : feuilles qui tombent, apparition au défilement, compteurs animés,
 // célébration de promotion ou de distinction. Tout se coupe si l'utilisateur limite les animations.
-import { state, html, raw, mount, esc } from './lib.js';
+import { state, html, raw, mount, esc, glyph } from './lib.js';
 
 export const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -160,7 +160,7 @@ export function celebrate({ title, subtitle, card = null, icon = null }) {
     html`<div class="celebrate-burst" aria-hidden="true">${raw(Array.from({ length: 14 }, (_, i) => `<i style="--i:${i}"></i>`).join(''))}</div>
     <div class="celebrate-box" role="dialog" aria-label="${title}">
       <p class="eyebrow">${subtitle || ''}</p><h2>${title}</h2>
-      ${card ? html`<div class="celebrate-card">${card}</div>` : icon ? html`<div class="celebrate-icon">${icon}</div>` : ''}
+      ${card ? html`<div class="celebrate-card">${card}</div>` : icon ? html`<div class="celebrate-icon">${typeof icon === 'string' ? glyph(icon) : icon}</div>` : ''}
       <button class="btn primary" type="button">Continuer</button></div>`,
   );
   document.body.appendChild(el);
@@ -198,7 +198,7 @@ export function checkMilestones(profile) {
     celebrate({
       title: fresh.length > 1 ? `${fresh.length} nouvelles distinctions` : fresh[0].name,
       subtitle: 'Distinction obtenue',
-      icon: fresh.map((b) => b.icon || '🎖').join(' '),
+      icon: fresh.map((b) => glyph(b.icon || '章')),
     });
 }
 

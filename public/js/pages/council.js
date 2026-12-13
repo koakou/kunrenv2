@@ -136,7 +136,7 @@ export async function overview(main) {
           }</section>
       </div>
     </div>
-    <section class="card mt-l"><header class="card-head"><h2>Les bataillons vus du Conseil</h2><span class="muted small">Effectifs, ordres en cours et dernier entraînement</span></header>
+    <section class="card mt-l council-board"><header class="card-head"><h2>Les bataillons vus du Conseil</h2><span class="muted small">Effectifs, ordres en cours et dernier entraînement</span></header>
       ${byCat.map(
         (
           g,

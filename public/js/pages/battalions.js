@@ -27,6 +27,7 @@ import {
   on,
   orderKindLabel,
   priorityPill,
+  batEmblem,
 } from '../lib.js';
 import { eventForm, eventCard } from './courses.js';
 import { refreshMe } from '../app.js';
@@ -39,7 +40,7 @@ const VIS = {
 
 function card(b) {
   const el = b.eligibility;
-  return html`<article class="bat-card big" style="--c:${b.color}">
+  return html`<article class="bat-card big" style="--c:${b.color}">${batEmblem(b)}
     <a href="#/bataillons/${b.id}" class="bat-link"><span class="bat-kind">${b.sigle ? html`<b class="sigle">${b.sigle}</b>` : ''}${b.kind === 'base' ? 'Bataillon de base' : b.category || 'Bataillon spécialisé'}${b.visibility === 'staff' ? ' · confidentiel' : ''}</span>
       <h3>${b.name}${b.nickname ? html` <small class="nick">${b.nickname}</small>` : ''}</h3><p class="muted small clamp">${b.description || ''}</p></a>
     <div class="row between wrap">

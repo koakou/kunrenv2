@@ -1,5 +1,5 @@
 // Connexion et création de compte (identifiant ou Discord).
-import { api, html, mount, onSubmit, toast, state } from '../lib.js';
+import { api, html, mount, onSubmit, toast, state, glyph } from '../lib.js';
 import { refreshMe, route } from '../app.js';
 
 function next(query) {
@@ -13,7 +13,7 @@ export async function login(main, { query }) {
     main,
     html`<section class="page narrow">
     <div class="card auth-card">
-      <div class="seal big">入</div>
+      <div class="seal big">${glyph('入')}</div>
       <h1>Connexion</h1>
       ${p.discord ? html`<a class="btn discord block" href="/api/auth/discord">Se connecter avec Discord</a><p class="or"><span>ou</span></p>` : ''}
       <form id="f" class="form">
@@ -39,7 +39,7 @@ export async function register(main, { query }) {
     main,
     html`<section class="page narrow">
     <div class="card auth-card">
-      <div class="seal big">新</div>
+      <div class="seal big">${glyph('新')}</div>
       <h1>Créer un compte</h1>
       <p class="muted">Le compte d'aspirant donne accès aux cours ouverts. Ton livret de ninja sera ensuite validé pour rejoindre l'armée.</p>
       ${p.discord ? html`<a class="btn discord block" href="/api/auth/discord">Continuer avec Discord</a><p class="or"><span>ou</span></p>` : ''}

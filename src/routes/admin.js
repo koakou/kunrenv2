@@ -384,7 +384,7 @@ function readBadge(b) {
   return [
     str(b.name, { max: 60, required: true, name: 'Nom' }),
     str(b.description, { max: 300 }),
-    str(b.icon, { max: 8 }) || '🎖',
+    str(b.icon, { max: 40 }) || 'medal',
     rule,
     rule ? int(b.rule_value, { min: 1, max: 1e7, required: true, name: 'Seuil' }) : null,
   ];

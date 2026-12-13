@@ -59,6 +59,7 @@ router.get('/meta', (req, res) => {
       req.user ? req.user.id : 0,
     ) || null;
   res.json({
+    version: require('../../package.json').version, // affichée en bas du menu : vérifie quel serveur tourne
     settings,
     roles: ROLES,
     perms: PERMS,

@@ -309,4 +309,4 @@ Les idées sont les bienvenues : ouvre une *issue* avec le modèle « Idée ».
 
 ## Licence
 
-[MIT](LICENSE). Projet de fans pour un serveur RP, sans lien avec les ayants droit de *Naruto*.
+[MIT](LICENSE). Les icônes viennent de [Game Icons](https://game-icons.net) (Lorc, Delapouite et contributeurs), sous licence [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) ; elles sont regroupées dans `public/img/icons.svg` par `npm run icons`. Projet de fans pour un serveur RP, sans lien avec les ayants droit de *Naruto*.

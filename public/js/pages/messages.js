@@ -14,6 +14,7 @@ import {
   ago,
   nl2br,
   confirmBox,
+  glyph,
 } from '../lib.js';
 
 const POLL_MS = 8000;
@@ -30,7 +31,7 @@ export async function inbox(main) {
       list.length
         ? html`<ul class="inbox">${list.map(
             (c) => html`<li><a href="#/messages/${c.id}" class="${c.unread ? 'unread' : ''}">
-      <span class="inbox-ico">${c.pole_icon || (c.space ? '和' : '✉')}</span>
+      <span class="inbox-ico">${glyph(c.pole_icon || (c.space === 'conseil' ? '策' : c.space ? '和' : '✉'))}</span>
       <span class="grow"><b>${c.subject}</b>${c.pole_id || c.space ? html` <small class="muted">salon</small>` : ''}<br>
       <small class="muted clamp">${c.last_body ? `${c.last_author || ''} : ${c.last_body}` : 'Aucun message'}</small></span>
       <span class="inbox-side"><small class="muted">${ago(c.last_at)}</small>${c.unread ? html`<span class="count">${c.unread}</span>` : ''}</span></a></li>`,

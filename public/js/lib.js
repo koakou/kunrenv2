@@ -1,4 +1,5 @@
 // Outils partagés du front : API, gabarits HTML sûrs, dates, toasts, fenêtres, formulaires.
+import { GLYPHS, NATURE_ICON, ICON_NAMES } from './icons.js';
 export const state = { me: null, meta: null };
 
 // ── API ──────────────────────────────────────────────────────────────────
@@ -109,16 +110,51 @@ export function avatar(u, size = 36) {
 }
 export const userLink = (u, id = u.user_id || u.id) =>
   html`<a class="user-link" href="#/ninjas/${id}">${avatar(u, 24)}<span>${u.char_name || u.display_name}</span></a>`;
-const KANJI = { Katon: '火', Fûton: '風', Raiton: '雷', Doton: '土', Suiton: '水' };
+/** Icône illustrée du fichier /img/icons.svg (voir icons.js). La couleur suit celle du texte. */
+export const ico = (name, cls = '') =>
+  raw(`<svg class="gi ${cls}" aria-hidden="true" focusable="false"><use href="/img/icons.svg#${name}"/></svg>`);
+/** Affiche un symbole : icône si on le connaît (nom ou ancien kanji), sinon le texte tel quel. */
+export const glyph = (v, cls = '') => {
+  if (!v) return '';
+  const name = GLYPHS[v] || (ICON_NAMES.has(v) ? v : null);
+  return name ? ico(name, cls) : html`<span class="glyph-txt ${cls}">${v}</span>`;
+};
+/** Liste des icônes proposées dans les champs « Icône » de l'administration (avec aperçu). */
+export const iconDatalist = () =>
+  html`<datalist id="icon-names">${[...ICON_NAMES].sort().map((n) => html`<option value="${n}"></option>`)}</datalist>`;
+/** Champ « Icône » : nom d'icône (voir icons.js) ou symbole libre, avec aperçu à gauche. */
+export const iconInput = (attrs, value = '') =>
+  html`<span class="ico-field"><span class="ico-prev">${glyph(value)}</span><input class="ico" ${raw(attrs)} value="${value}" list="icon-names" maxlength="40" placeholder="nom" aria-label="Icône"></span>`;
+// Aperçu en direct des champs « Icône ».
+if (typeof document !== 'undefined')
+  document.addEventListener('input', (e) => {
+    const f = e.target.closest && e.target.closest('.ico-field');
+    if (f) f.querySelector('.ico-prev').innerHTML = String(glyph(e.target.value.trim()));
+  });
+/** Emblème d'un bataillon : sa nature s'il en exige une, sinon l'icône de sa catégorie. */
+const CATEGORY_ICON = [
+  [/base/i, 'vertical-banner'],
+  [/soutien|m[ée]dic/i, 'healing'],
+  [/combat/i, 'crossed-swords'],
+  [/renseign/i, 'spyglass'],
+  [/techni|avanc/i, 'vortex'],
+];
+export const batEmblem = (b) => {
+  if (b.req_chakra && NATURE_ICON[b.req_chakra]) return ico(NATURE_ICON[b.req_chakra], 'bat-emblem');
+  const cat = b.kind === 'base' ? 'base' : b.category || '';
+  const hit = CATEGORY_ICON.find(([re]) => re.test(cat));
+  return ico(hit ? hit[1] : 'shuriken', 'bat-emblem');
+};
+const natureIco = (n) => (NATURE_ICON[n] ? ico(NATURE_ICON[n]) : '◆');
 export const nature = (n) =>
   html`<span class="nature nature-${esc(n)
     .normalize('NFD')
     .replace(/[^a-z]/gi, '')
-    .toLowerCase()}"><b>${KANJI[n] || '◆'}</b>${n}</span>`;
+    .toLowerCase()}"><b>${natureIco(n)}</b>${n}</span>`;
 export const natures = (list) => (list || []).map(nature);
 export const pill = (text, tone = '') => html`<span class="pill ${tone}">${text}</span>`;
 export const badge = (b) =>
-  html`<span class="badge" title="${b.description || ''}">${b.icon ? html`<span class="badge-ico">${b.icon}</span>` : ''}${b.name}</span>`;
+  html`<span class="badge" title="${b.description || ''}">${b.icon ? html`<span class="badge-ico">${glyph(b.icon)}</span>` : ''}${b.name}</span>`;
 export function batTag(b) {
   if (!b) return '';
   return html`<a class="bat-tag" href="#/bataillons/${b.id}" style="--c:${b.color || '#0a3f30'}">${b.sigle ? html`<b class="sigle">${b.sigle}</b>` : ''}${b.name}</a>`;
@@ -131,12 +167,16 @@ export const masteryChip = (m) =>
   html`<span class="mastery nature-${esc(m.nature)
     .normalize('NFD')
     .replace(/[^a-z]/gi, '')
-    .toLowerCase()}" title="${m.technique ? `Technique de maîtrise : ${m.technique}` : 'Maîtrise reconnue : une technique supplémentaire'}"><b>${KANJI[m.nature] || '◆'}</b>Maître ${m.nature}</span>`;
+    .toLowerCase()}" title="${m.technique ? `Technique de maîtrise : ${m.technique}` : 'Maîtrise reconnue : une technique supplémentaire'}"><b>${natureIco(m.nature)}</b>Maître ${m.nature}</span>`;
 /** Pouvoir supplémentaire : pastille à la couleur du pouvoir. */
 export const powerChip = (p) =>
   html`<span class="power" style="--c:${p.color || 'var(--accent)'}" title="${p.description || ''}">${p.name}</span>`;
 /** Petite icône SVG au trait (cloche…) : même rendu sur tous les appareils, contrairement aux emojis. */
 const ICONS = {
+  menu: '<path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/>',
+  moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/>',
+  x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
   bell: '<path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
   pin: '<path d="M12 17v5"/><path d="M9 10.76V6h6v4.76l2 3.24H7z"/><path d="M8 3h8"/>',
 };
@@ -145,7 +185,7 @@ export const icon = (name) =>
     `<svg class="i" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`,
   );
 export const empty = (text, icon = '巻') =>
-  html`<div class="empty"><span class="empty-ico">${icon}</span><p>${text}</p></div>`;
+  html`<div class="empty"><span class="empty-ico">${glyph(icon)}</span><p>${text}</p></div>`;
 export const loading = () => html`<div class="loading"><span class="spinner"></span>Chargement…</div>`;
 export const STATUS_LABEL = {
   en_attente: 'En attente',
@@ -408,9 +448,12 @@ export const courseCats = () => (state.meta && state.meta.settings.courseCategor
 export const catLabel = (k) => (courseCats().find((c) => c.key === k) || {}).label || k || 'Cours';
 export const opKinds = () => (state.meta && state.meta.settings.operationKinds) || [];
 export const opKind = (k) => opKinds().find((x) => x.key === k) || { key: k, label: k || '—', icon: '◆' };
-export const opLabel = (k) => {
+/** Libellé texte d'un type d'opération (listes déroulantes). */
+export const opLabel = (k) => opKind(k).label;
+/** Type d'opération avec son icône (pastilles, en-têtes). */
+export const opBadge = (k) => {
   const x = opKind(k);
-  return `${x.icon ? x.icon + ' ' : ''}${x.label}`;
+  return html`<span class="with-ico">${glyph(x.icon)}${x.label}</span>`;
 };
 export const orderKinds = () => (state.meta && state.meta.settings.orderKinds) || [];
 export const orderKindLabel = (k) => (orderKinds().find((x) => x.key === k) || {}).label || k || 'Ordre';

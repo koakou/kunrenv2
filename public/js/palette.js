@@ -1,7 +1,7 @@
 // Recherche rapide (Ctrl + K ou /) : pages, ninjas, bataillons, cours.
 // Sans saisie, on n'affiche que quelques raccourcis (pages récentes, puis principales).
 // Avec une saisie, les résultats sont regroupés par type, quelques-uns par groupe.
-import { api, html, mount, isNinja } from './lib.js';
+import { api, html, mount, isNinja, glyph } from './lib.js';
 
 const SHORTCUTS = 6;
 const PER_GROUP = 5;
@@ -79,7 +79,7 @@ async function show(groups) {
             (s) => html`<section class="palette-sec"><h4>${s.title}</h4><ul>
       ${s.items.map((it) => {
         i += 1;
-        return html`<li role="option" class="${i === sel ? 'on' : ''}" data-i="${i}"><span class="pi">${it.icon}</span><span class="grow">${it.label}</span>${it.sub ? html`<small>${it.sub}</small>` : ''}</li>`;
+        return html`<li role="option" class="${i === sel ? 'on' : ''}" data-i="${i}"><span class="pi">${glyph(it.icon)}</span><span class="grow">${it.label}</span>${it.sub ? html`<small>${it.sub}</small>` : ''}</li>`;
       })}</ul></section>`,
           )}`
         : html`<p class="palette-empty">Aucun résultat pour « ${input.value.trim()} »</p>`,
@@ -123,15 +123,13 @@ async function show(groups) {
     if (ninjas.length)
       out.push({
         title: 'Ninjas',
-        items: ninjas
-          .slice(0, PER_GROUP)
-          .map((u) => ({
-            icon: '忍',
-            label: u.char_name || u.display_name,
-            sub: u.grade || '',
-            href: `#/ninjas/${u.id}`,
-            kind: 'Ninja',
-          })),
+        items: ninjas.slice(0, PER_GROUP).map((u) => ({
+          icon: '忍',
+          label: u.char_name || u.display_name,
+          sub: u.grade || '',
+          href: `#/ninjas/${u.id}`,
+          kind: 'Ninja',
+        })),
       });
     const b = data.bats.filter((x) => norm(x.name).includes(q)).slice(0, PER_GROUP);
     if (b.length)

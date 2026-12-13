@@ -1135,3 +1135,45 @@ blockquote.report { margin: 6px 0; padding: 10px 12px; border-left: 3px solid va
   body { background: #fff; color: #000; }
   .card, .stat, .bat-card, .event-card, .ninja-card, .op-card, .course-card { box-shadow: none; border-color: #ccc; break-inside: avoid; }
 }
+
+/* ── 14. Icônes illustrées (Game Icons, CC BY 3.0) ─────────────────────── */
+.gi { display: inline-block; flex: none; width: 1em; height: 1em; fill: currentColor; vertical-align: -.14em; }
+.with-ico { display: inline-flex; align-items: center; gap: .35em; }
+.glyph-txt { font-family: var(--serif); font-weight: 900; }
+.nav-group .ico { display: grid; place-items: center; height: 22px; font-size: 1.12rem; }
+.bottom-nav a span .gi { font-size: 1.25rem; }
+.empty-ico .gi { font-size: 2.6rem; opacity: .8; }
+.celebrate-icon .gi { font-size: 4.5rem; margin: 0 6px; filter: drop-shadow(0 6px 18px color-mix(in srgb, var(--accent) 45%, transparent)); }
+.nature b .gi, .mastery b .gi { font-size: .78rem; vertical-align: 0; }
+.palette-list .pi .gi { font-size: 1.1rem; }
+.icon-btn .gi, .icon-btn svg.i { pointer-events: none; }
+.ico-field { display: inline-flex; align-items: center; gap: 6px; }
+.ico-prev { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--accent-soft); color: var(--accent2); font-size: 1.05rem; }
+.lists-grid input.ico, .list-items input.ico { width: 9em; flex: 0 0 9em; text-align: left; }
+
+/* ── 15. Finitions visuelles ───────────────────────────────────────────── */
+/* Titre de page : icône de la rubrique dans un sceau */
+.page-head h1 { display: flex; align-items: center; gap: 14px; }
+.ph-ico { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 13px; font-size: 1.55rem;
+  background: linear-gradient(140deg, var(--seal-a), var(--seal-b)); color: #fff8f0;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 6px 18px color-mix(in srgb, var(--seal-b) 35%, transparent); }
+/* Accueil : emblème animé et chiffres illustrés */
+.hero-art span .gi { width: 132px; height: 132px; color: var(--accent); filter: drop-shadow(0 0 30px color-mix(in srgb, var(--accent) 55%, transparent)); animation: spin 40s linear infinite; }
+.village-stats .vs-ico { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 2.6rem; color: var(--accent); opacity: .16; }
+/* Bataillons : emblème de catégorie ou de nature en filigrane */
+.bat-card .bat-emblem { position: absolute; right: 12px; top: 12px; font-size: 2.4rem; color: var(--c); opacity: .5; transition: opacity .2s, transform .2s; pointer-events: none; }
+.bat-card.big .bat-emblem { font-size: 2.8rem; }
+.bat-card:hover .bat-emblem { opacity: .9; transform: rotate(-8deg) scale(1.06); }
+.bat-card .bat-kind, .bat-card h3, .bat-card > b { padding-right: 48px; }
+/* Cartes : léger reflet en haut et survol plus net */
+.card { background-image: linear-gradient(180deg, color-mix(in srgb, var(--text) 2.5%, transparent), transparent 120px); }
+.op-card, .order-card, .course-card, .ninja-card { transition: transform .18s, box-shadow .18s, border-color .18s; }
+.op-card:hover, .order-card:hover, .course-card:hover, .ninja-card:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+@media (prefers-reduced-motion: reduce) { .hero-art span .gi { animation: none; } .bat-card:hover .bat-emblem { transform: none; } }
+@media (max-width: 720px) { .ph-ico { width: 38px; height: 38px; font-size: 1.25rem; border-radius: 11px; } }
+/* Tableau des bataillons du Conseil : mêmes colonnes d'une catégorie à l'autre */
+.council-board .table { table-layout: fixed; width: 100%; min-width: 720px; }
+.council-board .table th:nth-child(1) { width: 32%; } .council-board .table th:nth-child(2) { width: 16%; }
+.council-board .table th:nth-child(3) { width: 10%; } .council-board .table th:nth-child(4) { width: 14%; }
+.council-board .table th:last-child { width: 16%; }
+.side-foot a { color: inherit; opacity: .8; } .side-foot a:hover { color: var(--accent2); }
