@@ -1248,3 +1248,95 @@ test('v1.9 : captures comptées par ninja et suivi de l’implication', async ()
     inv.rows.length,
   );
 });
+
+// Garde-fou : un ninja de base (ou un visiteur non connecté) essaie toutes les routes qui modifient quelque chose.
+// Seules les actions personnelles listées ici peuvent réussir ; tout le reste doit être refusé.
+test('permissions : un ninja de base ne peut rien modifier en dehors de son propre compte', async () => {
+  const mods = {
+    users: '',
+    battalions: '',
+    events: '',
+    recruitment: '',
+    operations: '',
+    squads: '',
+    comms: '',
+    poles: '',
+    military: '',
+    activity: '',
+    messages: '',
+    lockers: '',
+    calls: '',
+    powers: '',
+    council: '',
+    admin: '/admin',
+  };
+  const routes = [];
+  const walk = (stack, prefix) => {
+    for (const l of stack) {
+      if (l.route) for (const m of Object.keys(l.route.methods)) routes.push([m.toUpperCase(), prefix + l.route.path]);
+      else if (l.handle && l.handle.stack) walk(l.handle.stack, prefix);
+    }
+  };
+  for (const [m, p] of Object.entries(mods)) walk(require(`../src/routes/${m}`).stack, p);
+  const ALLOWED = new Set([
+    'PATCH /me',
+    'POST /notifications/read',
+    'POST /push/unsubscribe',
+    'POST /push/test',
+    'POST /messages',
+    'POST /events/:id/register',
+    'DELETE /events/:id/register',
+  ]);
+  const body = {
+    title: 'x',
+    name: 'x',
+    label: 'x',
+    text: 'x',
+    body: 'x',
+    content: 'x',
+    confirm: 'x',
+    user_id: 1,
+    user_ids: [1],
+    roles: ['admin'],
+    amount: 1000,
+    kind: 'drapeau',
+    status: 'accompli',
+    rank: 'responsable',
+    hidden: true,
+    key: 'x',
+    vote: 'pour',
+    battalion_id: 1,
+    starts_at: new Date(Date.now() + 864e5).toISOString(),
+  };
+  const params = { key: 'administration', name: 'grades', nature: 'Katon', space: 'kunren' };
+  const n = await ninja('garde1', 'Genin');
+  const anon = client();
+  const breaches = [];
+  for (const [method, pattern] of routes) {
+    if (method === 'GET') continue;
+    for (const id of ['1', '2']) {
+      const path = pattern.replace(/:(\w+)/g, (_, k) => params[k] || id);
+      const a = await anon[{ POST: 'post', PUT: 'put', PATCH: 'patch', DELETE: 'del' }[method]](path, body);
+      if (a.status < 300) breaches.push(`anonyme ${method} ${path} → ${a.status}`);
+      if (ALLOWED.has(`${method} ${pattern}`)) continue;
+      const r = await n[{ POST: 'post', PUT: 'put', PATCH: 'patch', DELETE: 'del' }[method]](path, body);
+      if (r.status < 300) breaches.push(`ninja ${method} ${path} → ${r.status}`);
+    }
+  }
+  assert.deepEqual(breaches, []);
+});
+
+test('permissions : le staff ne touche ni aux comptes admin ni à l’historique', async () => {
+  const staff = await ninja('gerant1', 'Chunin');
+  // Un commandement (user.manage, attendance.manage) n'est pas administrateur
+  assert.equal((await admin.put(`/users/${staff.id}/roles`, { roles: ['ninja', 'commandement'] })).status, 200);
+  const adminId = (await admin.get('/meta')).data.me.id;
+  assert.equal((await staff.patch(`/users/${adminId}`, { status: 'suspendu' })).status, 403);
+  assert.equal((await staff.put(`/users/${adminId}/roles`, { roles: [] })).status, 403);
+  // Un cours officiel du catalogue ne se supprime que par son auteur ou un administrateur
+  const official = (await admin.get('/courses')).data.find((c) => c.title.startsWith('Contrôle du chakra'));
+  assert.equal((await staff.del(`/courses/${official.id}`)).status, 403);
+  const own = await staff.post('/courses', { title: 'Cours éphémère', category: 'cours' });
+  assert.equal(own.status, 201, JSON.stringify(own.data));
+  assert.equal((await staff.del(`/courses/${own.data.id}`)).status, 200);
+});

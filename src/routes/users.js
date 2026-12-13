@@ -381,6 +381,8 @@ router.patch(
     const id = Number(req.params.id);
     const before = core.loadUser(id);
     if (!before) throw new HttpError(404, 'Ninja introuvable');
+    if (before.roles.includes('admin') && !req.user.roles.includes('admin'))
+      throw new HttpError(403, "Seul un administrateur modifie le compte d'un administrateur");
     const b = req.body;
     const f = {};
     const s = allSettings();

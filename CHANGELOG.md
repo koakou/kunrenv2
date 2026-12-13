@@ -16,6 +16,10 @@
   - retirer un compte (admin, test…) du tableau d'honneur et des nouvelles du village, puis le remettre ;
   - retirer une nouvelle du fil « En ce moment au village » ;
   - supprimer une séance ou une opération créée par erreur.
+- **Permissions vérifiées** : un test essaie désormais toutes les routes qui modifient quelque chose (environ 160) en tant que visiteur et en tant que ninja de base, et échoue si l'une d'elles passe.
+  - Seul un administrateur peut modifier ou suspendre le compte d'un administrateur.
+  - Un cours ne se supprime que par son auteur ou un administrateur. S'il a déjà été validé par des ninjas, il est archivé au lieu d'être effacé.
+  - Une séance déjà validée ne se supprime que par un administrateur : les autres l'annulent.
 - Tableau d'honneur : affichage plus robuste quand des données manquent. En cas d'erreur sur une page, le détail est écrit dans la console du navigateur.
 
 ## 1.8.0 – décembre 2026
