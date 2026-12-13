@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 1.9.1 – décembre 2026
+- Les pages, scripts et styles ne sont plus gardés en cache par le navigateur : une nouvelle version s'affiche dès le rechargement, sans vider le cache.
+
 ## 1.9.0 – décembre 2026
 - **Espaces séparés** : le Conseil stratégique devient un espace à part, comme la Diplomatie, avec son menu, ses couleurs et un lien « Retour à Kunren ». Il contient la vue d'ensemble, les ordres de mission, les réunions, les votes, les membres et le salon.
 - **Espace militaire** (`#/militaire`), construit sur le même modèle que la Diplomatie :
