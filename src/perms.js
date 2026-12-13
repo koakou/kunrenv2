@@ -11,54 +11,78 @@ const ROLES = [
 // « visiteur » = compte sans aucun rôle.
 // Droits rangés par domaine : l'onglet Administration › Droits les affiche dans cet ordre, sous ces titres.
 const PERM_GROUPS = [
-  ['Livret et accès', {
-    'profile.view': 'Avoir un livret de ninja',
-    'battalion.view_full': 'Voir le registre complet et les membres des bataillons',
-    'application.create': 'Candidater à un bataillon spécialisé',
-  }],
-  ['Instruction', {
-    'event.create': 'Programmer des cours et des entraînements',
-    'event.official': 'Publier des cours officiels (sinon : communautaires)',
-    'attendance.manage': 'Gérer les présences et les notes de n\'importe quelle séance',
-  }],
-  ['Repérage et recrutement', {
-    'scouting.write': 'Signaler un ninja dans le parchemin de repérage',
-    'scouting.review': 'Traiter le parchemin de repérage',
-    'application.decide': 'Accepter ou refuser une candidature',
-    'test.grade': 'Corriger les examens écrits',
-    'test.manage': 'Créer et modifier les examens écrits',
-    'call.manage': 'Ouvrir des appels à candidatures pour une section du village',
-  }],
-  ['Bataillons et opérations', {
-    'battalion.manage_all': 'Gérer tous les bataillons (membres, annonces, entraînements)',
-    'battalion.admin': 'Créer, modifier, fermer, fusionner et supprimer des bataillons',
-    'assignment.edit': 'Changer un ninja de bataillon',
-    'operation.manage': 'Déclarer des opérations et mobiliser des bataillons',
-    'squad.manage': 'Gérer toutes les escouades',
-  }],
-  ['Conseil stratégique', {
-    'council.access': 'Entrer dans l\'espace du Conseil et tout consulter sans en être membre',
-    'council.order': 'Émettre des ordres de mission au nom du Conseil',
-    'council.manage': 'Diriger le Conseil (membres, réunions, clôture des votes)',
-  }],
-  ['Livrets et distinctions', {
-    'user.notes': 'Lire et écrire les remarques du staff',
-    'user.manage': 'Modifier les livrets et les grades des ninjas',
-    'power.grant': 'Accorder les maîtrises de nature et les pouvoirs supplémentaires',
-    'badge.award': 'Remettre des distinctions',
-  }],
-  ['Diplomatie', {
-    'diplomacy.access': 'Entrer dans l\'espace Diplomatie et tout consulter sans être membre d\'un pôle',
-    'diplomacy.manage': 'Diriger l\'espace Diplomatie (pôles, membres, rangs, relations)',
-    'treasury.view': 'Consulter la trésorerie',
-    'treasury.manage': 'Enregistrer des mouvements de fonds',
-  }],
-  ['Administration', {
-    'announcement.general': 'Publier des annonces générales',
-    'audit.view': 'Consulter le journal des actions',
-    'stats.view': 'Voir le tableau de bord',
-    'admin.site': 'Réglages du site et matrice des droits (administrateur)',
-  }],
+  [
+    'Livret et accès',
+    {
+      'profile.view': 'Avoir un livret de ninja',
+      'battalion.view_full': 'Voir le registre complet et les membres des bataillons',
+      'application.create': 'Candidater à un bataillon spécialisé',
+    },
+  ],
+  [
+    'Instruction',
+    {
+      'event.create': 'Programmer des cours et des entraînements',
+      'event.official': 'Publier des cours officiels (sinon : communautaires)',
+      'attendance.manage': "Gérer les présences et les notes de n'importe quelle séance",
+    },
+  ],
+  [
+    'Repérage et recrutement',
+    {
+      'scouting.write': 'Signaler un ninja dans le parchemin de repérage',
+      'scouting.review': 'Traiter le parchemin de repérage',
+      'application.decide': 'Accepter ou refuser une candidature',
+      'test.grade': 'Corriger les examens écrits',
+      'test.manage': 'Créer et modifier les examens écrits',
+      'call.manage': 'Ouvrir des appels à candidatures pour une section du village',
+    },
+  ],
+  [
+    'Bataillons et opérations',
+    {
+      'battalion.manage_all': 'Gérer tous les bataillons (membres, annonces, entraînements)',
+      'battalion.admin': 'Créer, modifier, fermer, fusionner et supprimer des bataillons',
+      'assignment.edit': 'Changer un ninja de bataillon',
+      'operation.manage': 'Déclarer des opérations et mobiliser des bataillons',
+      'squad.manage': 'Gérer toutes les escouades',
+    },
+  ],
+  [
+    'Conseil stratégique',
+    {
+      'council.access': "Entrer dans l'espace du Conseil et tout consulter sans en être membre",
+      'council.order': 'Émettre des ordres de mission au nom du Conseil',
+      'council.manage': 'Diriger le Conseil (membres, réunions, clôture des votes)',
+    },
+  ],
+  [
+    'Livrets et distinctions',
+    {
+      'user.notes': 'Lire et écrire les remarques du staff',
+      'user.manage': 'Modifier les livrets et les grades des ninjas',
+      'power.grant': 'Accorder les maîtrises de nature et les pouvoirs supplémentaires',
+      'badge.award': 'Remettre des distinctions',
+    },
+  ],
+  [
+    'Diplomatie',
+    {
+      'diplomacy.access': "Entrer dans l'espace Diplomatie et tout consulter sans être membre d'un pôle",
+      'diplomacy.manage': "Diriger l'espace Diplomatie (pôles, membres, rangs, relations)",
+      'treasury.view': 'Consulter la trésorerie',
+      'treasury.manage': 'Enregistrer des mouvements de fonds',
+    },
+  ],
+  [
+    'Administration',
+    {
+      'announcement.general': 'Publier des annonces générales',
+      'audit.view': 'Consulter le journal des actions',
+      'stats.view': 'Voir le tableau de bord',
+      'admin.site': 'Réglages du site et matrice des droits (administrateur)',
+    },
+  ],
 ];
 const PERMS = Object.assign({}, ...PERM_GROUPS.map(([, perms]) => perms));
 const BASE_NINJA = ['profile.view', 'battalion.view_full', 'application.create'];
@@ -67,9 +91,28 @@ const DEFAULT_ROLE_PERMS = {
   instructeur: [...BASE_NINJA, 'event.create', 'event.official', 'scouting.write', 'user.notes'],
   evaluateur: [...BASE_NINJA, 'attendance.manage', 'scouting.write', 'test.grade', 'user.notes'],
   chef: [...BASE_NINJA, 'event.create', 'event.official', 'scouting.write', 'user.notes'],
-  commandement: [...BASE_NINJA, 'event.create', 'event.official', 'attendance.manage', 'scouting.write', 'scouting.review',
-    'battalion.manage_all', 'application.decide', 'test.grade', 'test.manage', 'operation.manage', 'squad.manage',
-    'announcement.general', 'call.manage', 'user.notes', 'badge.award', 'power.grant', 'audit.view', 'stats.view', 'council.access'],
+  commandement: [
+    ...BASE_NINJA,
+    'event.create',
+    'event.official',
+    'attendance.manage',
+    'scouting.write',
+    'scouting.review',
+    'battalion.manage_all',
+    'application.decide',
+    'test.grade',
+    'test.manage',
+    'operation.manage',
+    'squad.manage',
+    'announcement.general',
+    'call.manage',
+    'user.notes',
+    'badge.award',
+    'power.grant',
+    'audit.view',
+    'stats.view',
+    'council.access',
+  ],
   admin: Object.keys(PERMS),
 };
 
