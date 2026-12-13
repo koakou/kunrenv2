@@ -47,7 +47,7 @@ export async function overview(main, { isCurrent }) {
   mount(main, html`<section class="page" data-live>
     <header class="page-head"><div><p class="eyebrow">Espace réservé</p><h1>Diplomatie</h1>
       <p class="muted">Relations avec les autres villages, pôles et trésorerie du corps diplomatique. Ce qui se dit ici reste entre ses membres.</p></div>
-      ${s.salon_id ? html`<a class="btn" href="#/messages/${s.salon_id}">💬 Salon général</a>` : ''}</header>
+      ${s.salon_id ? html`<a class="btn" href="#/messages/${s.salon_id}">Salon général</a>` : ''}</header>
     <div class="stats-row">
       <div class="stat"><b>${s.members.length}</b><small>membres</small></div>
       <div class="stat"><b class="ok-text" id="online-n">${online}</b><small>en ligne</small></div>
@@ -112,7 +112,7 @@ export async function pole(main, { key, isCurrent }) {
     <a class="back" href="#/diplomatie">← Diplomatie</a>
     <header class="page-head pole-head"><div class="row"><span class="pole-ico big">${p.icon || '◆'}</span><div><p class="eyebrow">Pôle${p.visibility === 'prive' ? ' privé' : ''}</p><h1>${p.name}</h1><p class="muted">${p.description || ''}</p></div></div>
       <div class="row wrap">${a.rank ? rankPill(a.rank) : ''}
-        ${p.conversation_id ? html`<a class="btn small" href="#/messages/${p.conversation_id}">💬 Salon du pôle</a>` : ''}
+        ${p.conversation_id ? html`<a class="btn small" href="#/messages/${p.conversation_id}">Salon du pôle</a>` : ''}
         ${a.addMembers ? html`<button class="btn primary small" id="add">Ajouter un membre</button>` : ''}
         ${a.manage ? html`<button class="btn small" id="edit">Modifier</button>` : ''}
         ${a.rank ? html`<button class="btn ghost small" id="leave">Quitter</button>` : ''}</div></header>

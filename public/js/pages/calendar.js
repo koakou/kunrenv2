@@ -33,13 +33,13 @@ export async function render(main, { query }) {
     cells.push(html`<div class="cal-cell ${d.getMonth() !== mo ? 'out' : ''} ${key(d) === today ? 'today' : ''}">
       <span class="cal-day">${d.getDate()}</span>
       ${items.slice(0, 4).map((e) => (e.type === 'op'
-    ? html`<a class="cal-ev op" href="#/operations/${e.id}">⚔ ${e.name}</a>`
+    ? html`<a class="cal-ev op" href="#/operations/${e.id}"><b class="kanji-inline">戦</b> ${e.name}</a>`
     : html`<a class="cal-ev ${e.my_status ? 'mine' : ''}" style="--c:${e.battalion_color || 'var(--accent)'}" href="#/evenements/${e.id}" title="${e.title}">${fmtTime(e.starts_at)} ${e.title}</a>`))}
       ${items.length > 4 ? html`<span class="muted small">+${items.length - 4}</span>` : ''}</div>`);
   }
   mount(main, html`<section class="page">
     <header class="page-head"><div><h1>Calendrier</h1><p class="muted">Cours, entraînements de bataillon et opérations.</p></div>
-      ${state.me ? html`<button class="btn ghost" id="ics">📅 S'abonner depuis mon agenda</button>` : ''}</header>
+      ${state.me ? html`<button class="btn ghost" id="ics">S'abonner depuis mon agenda</button>` : ''}</header>
     <div class="cal-bar">
       <div class="row"><a class="btn ghost small" href="${q({ mois: m(prev) })}">‹</a><h2 class="cal-title">${first.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}</h2><a class="btn ghost small" href="${q({ mois: m(next) })}">›</a>
         <a class="btn ghost small" href="#/calendrier">Aujourd'hui</a></div>

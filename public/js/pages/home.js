@@ -50,7 +50,7 @@ export async function render(main) {
 
   ${dash && dash.mobilizations.some((m) => m.response === 'en_attente') ? html`
   <section class="alert-war">
-    <b>🔴 Mobilisation en cours</b>
+    <b><span class="live-dot" aria-hidden="true"></span> Mobilisation en cours</b>
     ${dash.mobilizations.filter((m) => m.response === 'en_attente').map((m) => html`<div class="row between"><span>${m.name} · ${fmtDateTime(m.starts_at)}</span>
       <span class="row"><button class="btn small primary" data-respond="${m.id}" data-r="present">Je serai présent</button><button class="btn small ghost" data-respond="${m.id}" data-r="absent">Absent</button><a class="btn small ghost" href="#/operations/${m.id}">Détails</a></span></div>`)}
   </section>` : ''}
@@ -73,7 +73,7 @@ export async function render(main) {
     </section>
     <section class="card">
       <header class="card-head"><h2>Annonces</h2>${me ? html`<a href="#/annonces">Toutes</a>` : ''}</header>
-      ${(dash ? dash.announcements : []).length ? html`${dash.announcements.slice(0, 4).map((a) => html`<article class="announce ${a.pinned ? 'pinned' : ''}"><h3>${a.pinned ? '📌 ' : ''}${a.title}</h3><p class="muted small">${a.battalion || 'Annonce générale'} · ${a.author || ''} · ${ago(a.created_at)}</p>${a.body ? html`<p>${nl2br(a.body)}</p>` : ''}</article>`)}`
+      ${(dash ? dash.announcements : []).length ? html`${dash.announcements.slice(0, 4).map((a) => html`<article class="announce ${a.pinned ? 'pinned' : ''}"><h3>${a.pinned ? html`<span class="pill small accent">Épinglée</span> ` : ''}${a.title}</h3><p class="muted small">${a.battalion || 'Annonce générale'} · ${a.author || ''} · ${ago(a.created_at)}</p>${a.body ? html`<p>${nl2br(a.body)}</p>` : ''}</article>`)}`
     : empty(me ? 'Aucune annonce.' : 'Connecte-toi pour voir les annonces.')}
     </section>
   </div>
@@ -90,7 +90,7 @@ export async function render(main) {
   if (me && (isNinja() || me.locker) && localStorage.getItem('kunren-push-invite') !== 'non') {
     pushStatus().then((st) => {
       const box = main.querySelector('#push-invite'); if (st !== 'off' || !box) return;
-      mount(box, html`<section class="card push-invite"><span class="pi-ico" aria-hidden="true">🔔</span><div class="grow"><b>Ne rate plus rien</b><div id="pi-ctl"></div></div>
+      mount(box, html`<section class="card push-invite"><span class="pi-ico" aria-hidden="true">知</span><div class="grow"><b>Ne rate plus rien</b><div id="pi-ctl"></div></div>
         <button class="icon-btn" id="pi-close" aria-label="Plus tard" title="Plus tard">✕</button></section>`);
       pushControl(box.querySelector('#pi-ctl'), { compact: true, onDone: () => mount(box, '') });
       box.querySelector('#pi-close').onclick = () => { localStorage.setItem('kunren-push-invite', 'non'); mount(box, ''); toast('Tu pourras les activer depuis ton livret, rubrique Compte.'); };

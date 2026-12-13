@@ -1,7 +1,7 @@
 // Annuaire et pages des bataillons : membres, annonces, entraînements, candidature, gestion.
 import {
   api, state, html, raw, mount, can, isNinja, fmtDate, fmtDateTime, fmtFull, ago, status, pill, empty, nl2br, natures, userLink,
-  toast, fail, modal, confirmBox, onSubmit, options, userPicker, on,
+  toast, fail, modal, confirmBox, onSubmit, options, userPicker, on, orderKindLabel, priorityPill,
 } from '../lib.js';
 import { eventForm, eventCard } from './courses.js';
 import { refreshMe } from '../app.js';
@@ -11,8 +11,8 @@ const VIS = { public: 'Publique', members: 'Membres visibles des membres seuleme
 function card(b) {
   const el = b.eligibility;
   return html`<article class="bat-card big" style="--c:${b.color}">
-    <a href="#/bataillons/${b.id}" class="bat-link"><span class="bat-kind">${b.kind === 'base' ? 'Bataillon de base' : 'Bataillon spécialisé'}${b.visibility === 'staff' ? ' · confidentiel' : ''}</span>
-      <h3>${b.name}</h3><p class="muted small clamp">${b.description || ''}</p></a>
+    <a href="#/bataillons/${b.id}" class="bat-link"><span class="bat-kind">${b.sigle ? html`<b class="sigle">${b.sigle}</b>` : ''}${b.kind === 'base' ? 'Bataillon de base' : b.category || 'Bataillon spécialisé'}${b.visibility === 'staff' ? ' · confidentiel' : ''}</span>
+      <h3>${b.name}${b.nickname ? html` <small class="nick">${b.nickname}</small>` : ''}</h3><p class="muted small clamp">${b.description || ''}</p></a>
     <div class="row between wrap">
       <span class="small">${b.members != null ? html`<b>${b.members}</b>${b.max_members ? `/${b.max_members}` : ''} membre(s)` : ''}${b.chief ? ` · Chef : ${b.chief}` : ''}</span>
       <span class="row">${b.is_member ? pill('Membre', 'ok') : b.pending_application ? pill('Dossier en cours', 'warn')
@@ -22,23 +22,29 @@ function card(b) {
   </article>`;
 }
 
-export async function list(main) {
+export async function list(main, { query = {} } = {}) {
   const bats = await api('/battalions' + (can('battalion.admin') ? '?all=1' : ''));
-  const base = bats.filter((b) => b.kind === 'base' && b.status === 'actif');
-  const spec = bats.filter((b) => b.kind === 'special' && b.status === 'actif');
+  const cats = state.meta.settings.battalionCategories || [];
+  const active = bats.filter((b) => b.status === 'actif');
   const closed = bats.filter((b) => b.status !== 'actif');
+  // Bataillons de base d'abord, puis les spécialisés rangés par catégorie (dans l'ordre de la liste « Catégories de bataillons »)
+  const base = active.filter((b) => b.kind === 'base');
+  const spec = active.filter((b) => b.kind !== 'base');
+  const groups = [...cats, null].map((c) => ({ title: c || 'Autres bataillons', rows: spec.filter((b) => (c ? b.category === c : !cats.includes(b.category))) })).filter((g) => g.rows.length);
+  const filter = query.categorie || '';
   mount(main, html`<section class="page">
-    <header class="page-head"><div><h1>Les bataillons</h1><p class="muted">Chaque ninja appartient à un bataillon de base. Les meilleurs rejoignent un bataillon spécialisé après repérage ou candidature, puis un test écrit.</p></div>
+    <header class="page-head"><div><h1>Les bataillons</h1><p class="muted">Chaque ninja appartient à un bataillon de base. Les meilleurs rejoignent un bataillon spécialisé après repérage ou candidature, puis un examen écrit.</p></div>
       ${can('battalion.admin') ? html`<button class="btn primary" id="new">Créer un bataillon</button>` : ''}</header>
-    <h2 class="section-title">Bataillons de base</h2>
-    <div class="bat-grid">${base.map(card)}</div>
-    <h2 class="section-title">Bataillons spécialisés</h2>
-    <div class="bat-grid">${spec.map(card)}</div>
-    ${closed.length ? html`<details class="mt-l"><summary>Bataillons fermés ou fusionnés (${closed.length})</summary><div class="bat-grid">${closed.map(card)}</div></details>` : ''}
+    <nav class="chips cat-chips" aria-label="Catégories"><a class="chip ${!filter ? 'on' : ''}" href="#/bataillons">Tous (${active.length})</a>
+      ${base.length ? html`<a class="chip ${filter === 'base' ? 'on' : ''}" href="#/bataillons?categorie=base">Bataillons de base</a>` : ''}
+      ${groups.map((g) => html`<a class="chip ${filter === g.title ? 'on' : ''}" href="#/bataillons?categorie=${encodeURIComponent(g.title)}">${g.title} (${g.rows.length})</a>`)}</nav>
+    ${!filter || filter === 'base' ? html`<h2 class="section-title">Bataillons de base</h2><div class="bat-grid">${base.map(card)}</div>` : ''}
+    ${groups.filter((g) => !filter || filter === g.title).map((g) => html`<h2 class="section-title">${g.title}</h2><div class="bat-grid">${g.rows.map(card)}</div>`)}
+    ${closed.length && !filter ? html`<details class="mt-l"><summary>Bataillons fermés ou fusionnés (${closed.length})</summary><div class="bat-grid">${closed.map(card)}</div></details>` : ''}
   </section>`);
-  on(main, 'click', '[data-apply]', (e, b) => applyForm(bats.find((x) => String(x.id) === b.dataset.apply), () => list(main)));
+  on(main, 'click', '[data-apply]', (e, b) => applyForm(bats.find((x) => String(x.id) === b.dataset.apply), () => list(main, { query })));
   const n = main.querySelector('#new');
-  if (n) n.onclick = () => battalionForm(null, () => list(main));
+  if (n) n.onclick = () => battalionForm(null, () => list(main, { query }));
 }
 
 export function applyForm(b, done) {
@@ -72,9 +78,12 @@ export async function battalionForm(b, done) {
   const s = state.meta.settings;
   const courses = await api('/courses');
   const m = modal(b ? `Modifier : ${b.name}` : 'Nouveau bataillon', html`<form class="form" id="bf">
-    <div class="grid-2">
-      <label class="field"><span>Nom</span><input name="name" required maxlength="80" value="${b ? b.name : ''}"></label>
+    <div class="grid-3">
+      <label class="field"><span>Nom</span><input name="name" required maxlength="80" value="${b ? b.name : ''}" placeholder="Bataillon de reconnaissance"></label>
+      <label class="field"><span>Sigle (court)</span><input name="sigle" maxlength="8" value="${b ? b.sigle || '' : ''}" placeholder="REC"></label>
+      <label class="field"><span>Surnom (facultatif)</span><input name="nickname" maxlength="40" value="${b ? b.nickname || '' : ''}"></label>
       <label class="field"><span>Type</span><select name="kind">${options(['base', 'special'], b ? b.kind : 'special', { label: (k) => (k === 'base' ? 'Bataillon de base' : 'Bataillon spécialisé') })}</select></label>
+      <label class="field"><span>Catégorie</span><select name="category">${options(s.battalionCategories || [], b ? b.category : '', { empty: '—' })}</select></label>
     </div>
     <label class="field"><span>Description et rôle</span><textarea name="description" rows="3">${b ? b.description || '' : ''}</textarea></label>
     <label class="field"><span>Conditions d'entrée (texte affiché)</span><textarea name="conditions" rows="2">${b ? b.conditions || '' : ''}</textarea></label>
@@ -103,7 +112,7 @@ export async function detail(main, { id }) {
   mount(main, html`<section class="page">
     <a class="back" href="#/bataillons">← Bataillons</a>
     <header class="bat-hero" style="--c:${b.color}">
-      <div><p class="eyebrow">${b.kind === 'base' ? 'Bataillon de base' : 'Bataillon spécialisé'}${b.status !== 'actif' ? ' · fermé' : ''}</p><h1>${b.name}</h1>
+      <div><p class="eyebrow">${b.sigle ? `${b.sigle} · ` : ''}${b.kind === 'base' ? 'Bataillon de base' : b.category || 'Bataillon spécialisé'}${b.status !== 'actif' ? ' · fermé' : ''}</p><h1>${b.name}${b.nickname ? html` <small class="nick">${b.nickname}</small>` : ''}</h1>
         <p>${b.chief ? html`Chef : <b>${b.chief}</b> · ` : ''}${b.member_count} membre(s)${b.max_members ? ` sur ${b.max_members}` : ''}</p></div>
       <div class="row wrap">
         ${b.is_member ? pill('Tu en fais partie', 'ok') : ''}
@@ -123,8 +132,10 @@ export async function detail(main, { id }) {
       <section class="card"><header class="card-head"><h2>Prochains entraînements</h2>${b.can_manage ? html`<button class="btn small primary" id="train">Programmer</button>` : ''}</header>
         ${b.upcoming.length ? html`<div class="event-list compact">${b.upcoming.map((e) => eventCard({ ...e, battalion_color: b.color, registered: e.registered ?? '' }))}</div>` : empty('Aucun entraînement prévu.')}</section>
     </div>
+    ${b.orders && b.orders.length ? html`<section class="card mt-l"><header class="card-head"><h2>Ordres du Conseil en cours</h2><a class="small" href="#/ordres">Mes ordres</a></header>
+      <ul class="list">${b.orders.map((o) => html`<li><a href="#/ordres/${o.id}"><b>${o.ref || ''} ${o.title}</b><small>${orderKindLabel(o.kind)}${o.deadline ? ` · échéance ${fmtDateTime(o.deadline)}` : ''}</small></a><span class="row">${priorityPill(o.priority)}${o.overdue ? pill('En retard', 'bad') : ''}${status(o.status)}</span></li>`)}</ul></section>` : ''}
     ${b.announcements ? html`<section class="card mt-l"><header class="card-head"><h2>Annonces du bataillon</h2>${b.can_manage ? html`<button class="btn small ghost" id="announce">Publier</button>` : ''}</header>
-      ${b.announcements.length ? b.announcements.map((a) => html`<article class="announce ${a.pinned ? 'pinned' : ''}"><h3>${a.pinned ? '📌 ' : ''}${a.title}</h3><p class="muted small">${a.author || ''} · ${ago(a.created_at)}
+      ${b.announcements.length ? b.announcements.map((a) => html`<article class="announce ${a.pinned ? 'pinned' : ''}"><h3>${a.pinned ? html`<span class="pill small accent">Épinglée</span> ` : ''}${a.title}</h3><p class="muted small">${a.author || ''} · ${ago(a.created_at)}
         ${b.can_manage ? html` · <button class="link" data-del-ann="${a.id}">supprimer</button>` : ''}</p>${a.body ? html`<p>${nl2br(a.body)}</p>` : ''}</article>`) : empty('Aucune annonce.')}</section>` : ''}
     ${members ? html`<section class="card mt-l"><header class="card-head"><h2>Membres (${members.length})</h2>${b.can_assign ? html`<button class="btn small primary" id="add">Affecter un ninja</button>` : ''}</header>
       ${members.length ? html`<div class="table-wrap"><table class="table"><thead><tr><th>Ninja</th><th>Grade</th><th>Natures</th><th>Présences</th><th>Depuis</th>${b.can_assign ? html`<th></th>` : ''}</tr></thead>

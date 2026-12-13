@@ -2,39 +2,50 @@
 // distinctions, journal, outils.
 import {
   api, state, html, raw, mount, can, fmtFull, ago, status, pill, empty, avatar, natures, toast, fail, modal, confirmBox,
-  onSubmit, options, on, tabs,
+  onSubmit, options, on, subnav, batTag,
 } from '../lib.js';
 import { refreshMe } from '../app.js';
 import { battalionForm, announceForm, deleteBattalion } from './battalions.js';
 
-const TABS = [
-  { key: 'tableau', label: 'Tableau de bord', perm: 'stats.view' },
-  { key: 'fiches', label: 'Livrets à valider', perm: 'user.manage' },
-  { key: 'affectations', label: 'Affectations', perm: 'assignment.edit' },
-  { key: 'bataillons', label: 'Bataillons', perm: 'battalion.admin' },
-  { key: 'categories', label: 'Catégories', perm: 'admin.site' },
-  { key: 'reglages', label: 'Réglages', perm: 'admin.site' },
-  { key: 'droits', label: 'Droits', perm: 'admin.site' },
-  { key: 'discord', label: 'Rôles Discord', perm: 'admin.site' },
-  { key: 'clans', label: 'Clans et familles', perm: 'user.manage' },
-  { key: 'distinctions', label: 'Distinctions', perm: 'badge.award' },
-  { key: 'journal', label: 'Journal', perm: 'audit.view' },
-  { key: 'outils', label: 'Outils', perm: 'admin.site' },
+// Sections de l'administration, rangées par thème. Chaque section n'apparaît qu'avec le droit indiqué.
+const SECTIONS = [
+  { title: 'Pilotage', items: [
+    { key: 'tableau', label: 'Tableau de bord', perm: 'stats.view' },
+    { key: 'journal', label: 'Journal des actions', perm: 'audit.view' },
+  ] },
+  { title: 'Effectifs', items: [
+    { key: 'fiches', label: 'Livrets à valider', perm: 'user.manage' },
+    { key: 'affectations', label: 'Affectations', perm: 'assignment.edit' },
+    { key: 'bataillons', label: 'Bataillons', perm: 'battalion.admin' },
+    { key: 'distinctions', label: 'Distinctions', perm: 'badge.award' },
+    { key: 'pouvoirs', label: 'Pouvoirs supplémentaires', perm: 'admin.site' },
+  ] },
+  { title: 'Univers du RP', items: [
+    { key: 'categories', label: 'Listes (grades, natures…)', perm: 'admin.site' },
+    { key: 'clans', label: 'Clans et familles', perm: 'user.manage' },
+  ] },
+  { title: 'Site', items: [
+    { key: 'reglages', label: 'Réglages', perm: 'admin.site' },
+    { key: 'droits', label: 'Droits par rôle', perm: 'admin.site' },
+    { key: 'discord', label: 'Discord et bot', perm: 'admin.site' },
+    { key: 'outils', label: 'Sauvegardes et outils', perm: 'admin.site' },
+  ] },
 ];
 
 export async function render(main, { tab }) {
-  const allowed = TABS.filter((t) => can(t.perm));
+  const groups = SECTIONS.map((g) => ({ ...g, items: g.items.filter((t) => can(t.perm)).map((t) => ({ ...t, href: `#/admin/${t.key}` })) }));
+  const allowed = groups.flatMap((g) => g.items);
   if (!allowed.length) throw new Error('Accès réservé au commandement et aux administrateurs');
   const cur = allowed.find((t) => t.key === tab) || allowed[0];
   mount(main, html`<section class="page">
-    <header class="page-head"><div><h1>${state.me.roles.includes('admin') ? 'Administration' : 'Commandement'}</h1></div>
+    <header class="page-head"><div><h1>${state.me.roles.includes('admin') ? 'Administration' : 'Commandement'}</h1><p class="muted">${cur.label}</p></div>
       <div class="row">${can('announcement.general') ? html`<button class="btn ghost" id="ann">Annonce générale</button>` : ''}</div></header>
-    ${tabs(allowed.map((t) => ({ key: t.key, label: t.label, href: `#/admin/${t.key}` })), cur.key)}
+    ${subnav(groups, cur.key)}
     <div id="tab"></div></section>`);
   const a = main.querySelector('#ann');
   if (a) a.onclick = () => announceForm(null);
   const box = main.querySelector('#tab');
-  const fns = { tableau: dashboard, fiches, affectations, bataillons, categories, reglages, droits, discord: discordRoles, clans, distinctions, journal, outils };
+  const fns = { tableau: dashboard, fiches, affectations, bataillons, pouvoirs, categories, reglages, droits, discord: discordRoles, clans, distinctions, journal, outils };
   await fns[cur.key](box);
 }
 
@@ -105,17 +116,81 @@ async function affectations(box) {
   if (auto) auto.onclick = async () => { const r = await api('/assignments/auto', { method: 'POST' }).catch(fail); if (r) { toast(`${r.assigned} affectation(s)${r.remaining ? `, ${r.remaining} sans place` : ''}`); affectations(box); } };
 }
 
-async function bataillons(box) {
+async function bataillons(box, filters = {}) {
   box = fresh(box);
   const list = await api('/battalions?all=1');
-  mount(box, html`<div class="row between"><p class="muted">Crée, modifie, fusionne, ferme ou supprime les bataillons sans toucher au code. Le bouton ✕ supprime définitivement.</p><button class="btn primary" id="new">Créer un bataillon</button></div>
+  const cats = state.meta.settings.battalionCategories || [];
+  const VIS = { public: 'Publique', members: 'Membres', staff: 'Confidentiel' };
+  const f = { q: '', cat: '', st: 'actif', ...filters };
+  const shown = list.filter((b) => (!f.q || `${b.name} ${b.sigle || ''} ${b.nickname || ''} ${b.chief || ''}`.toLowerCase().includes(f.q.toLowerCase()))
+    && (!f.cat || (f.cat === '__none' ? !b.category : b.category === f.cat)) && (f.st === 'tous' || (f.st === 'actif' ? b.status === 'actif' : b.status !== 'actif')));
+  const groups = [...cats, null].map((c) => ({ title: c || 'Sans catégorie', rows: shown.filter((b) => (c ? b.category === c : !cats.includes(b.category))) })).filter((g) => g.rows.length);
+  mount(box, html`<div class="row between wrap"><p class="muted">${list.length} bataillons. Crée, modifie, fusionne, ferme ou supprime sans toucher au code. Les catégories se gèrent dans <a href="#/admin/categories">Listes</a>.</p><button class="btn primary" id="new">Créer un bataillon</button></div>
+    <div class="filters"><input type="search" id="bq" placeholder="Nom, sigle, chef…" value="${f.q}">
+      <select id="bc"><option value="">Toutes les catégories</option>${options(cats, f.cat)}<option value="__none" ${f.cat === '__none' ? raw('selected') : ''}>Sans catégorie</option></select>
+      <select id="bs">${options(['actif', 'ferme', 'tous'], f.st, { label: (k) => ({ actif: 'Actifs', ferme: 'Fermés', tous: 'Tous' })[k] })}</select></div>
+    ${groups.length ? groups.map((g) => html`<h3 class="cat-title">${g.title} <span class="muted small">(${g.rows.length})</span></h3>
     <div class="table-wrap"><table class="table"><thead><tr><th>Bataillon</th><th>Type</th><th>Membres</th><th>Chef</th><th>Visibilité</th><th>Statut</th><th></th></tr></thead>
-    <tbody>${list.map((b) => html`<tr><td><a class="bat-tag" style="--c:${b.color}" href="#/bataillons/${b.id}">${b.name}</a></td><td>${b.kind === 'base' ? 'Base' : 'Spécialisé'}</td>
-      <td>${b.members}${b.max_members ? '/' + b.max_members : ''}</td><td>${b.chief || '—'}</td><td class="small">${b.visibility}</td><td>${b.status === 'actif' ? pill('actif', 'ok') : pill(b.status)}</td>
-      <td class="row nowrap"><button class="btn small ghost" data-edit="${b.id}">Modifier</button><button class="icon-btn" title="Supprimer" data-delb="${b.id}">✕</button></td></tr>`)}</tbody></table></div>`);
-  box.querySelector('#new').onclick = () => battalionForm(null, () => bataillons(box));
-  on(box, 'click', '[data-edit]', async (e, b) => battalionForm(await api(`/battalions/${b.dataset.edit}`), () => bataillons(box)));
-  on(box, 'click', '[data-delb]', (e, btn) => deleteBattalion(list.find((x) => String(x.id) === btn.dataset.delb), () => bataillons(box)));
+    <tbody>${g.rows.map((b) => html`<tr><td>${batTag(b)}${b.nickname ? html` <small class="muted">${b.nickname}</small>` : ''}</td><td class="small">${b.kind === 'base' ? 'Base' : 'Spécialisé'}</td>
+      <td>${b.members}${b.max_members ? '/' + b.max_members : ''}</td><td class="small">${b.chief || html`<span class="muted">—</span>`}</td><td class="small">${VIS[b.visibility] || b.visibility}</td><td>${b.status === 'actif' ? pill('actif', 'ok') : pill(b.status)}</td>
+      <td class="row nowrap"><button class="btn small ghost" data-edit="${b.id}">Modifier</button><button class="icon-btn" title="Supprimer définitivement" aria-label="Supprimer" data-delb="${b.id}">✕</button></td></tr>`)}</tbody></table></div>`)
+    : empty('Aucun bataillon ne correspond.')}`);
+  const again = () => bataillons(box, f);
+  box.querySelector('#new').onclick = () => battalionForm(null, again);
+  let t;
+  box.querySelector('#bq').addEventListener('input', (e) => { clearTimeout(t); t = setTimeout(() => { f.q = e.target.value; again().then(() => { const q = document.getElementById('bq'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }); }, 300); });
+  box.querySelector('#bc').onchange = (e) => { f.cat = e.target.value; again(); };
+  box.querySelector('#bs').onchange = (e) => { f.st = e.target.value; again(); };
+  on(box, 'click', '[data-edit]', async (e, b) => battalionForm(await api(`/battalions/${b.dataset.edit}`), again));
+  on(box, 'click', '[data-delb]', (e, btn) => deleteBattalion(list.find((x) => String(x.id) === btn.dataset.delb), again));
+}
+
+// ── Pouvoirs supplémentaires : la liste des capacités rares que le staff accorde ──
+async function pouvoirs(box, data) {
+  box = fresh(box);
+  const list = data || await api('/powers');
+  const s = state.meta.settings;
+  mount(box, html`<p class="muted">Les pouvoirs supplémentaires s'ajoutent au livret d'un ninja, en plus de sa voie et de ses natures : invocation, technique rare, maîtrise…
+    Ils s'accordent depuis le livret (bouton « Maîtrises et pouvoirs ») ou automatiquement par un rôle Discord. Le ninja est prévenu.</p>
+    <div class="table-wrap"><table class="table"><thead><tr><th>Pouvoir</th><th>Famille</th><th>Condition</th><th>Détenteurs</th><th>Actif</th><th></th></tr></thead>
+    <tbody>${list.map((p, i) => html`<tr data-id="${p.id}"><td><span class="power" style="--c:${p.color || 'var(--accent)'}">${p.name}</span><br><small class="muted">${p.description || ''}</small></td>
+      <td class="small">${p.kind || '—'}</td><td class="small">${[p.req_chakra && `Nature ${p.req_chakra}`, p.req_grade && `Grade ${p.req_grade}+`].filter(Boolean).join(' · ') || '—'}</td>
+      <td>${p.holders ? html`<a href="#/ninjas?pouvoir=${p.id}">${p.holders}</a>` : 0}</td><td>${p.active ? pill('oui', 'ok') : pill('non')}</td>
+      <td class="row nowrap"><button class="icon-btn" data-up title="Monter" ${i === 0 ? raw('disabled') : ''}>↑</button><button class="icon-btn" data-down title="Descendre" ${i === list.length - 1 ? raw('disabled') : ''}>↓</button>
+        <button class="btn small ghost" data-edit>Modifier</button><button class="icon-btn" data-del aria-label="Supprimer">✕</button></td></tr>`)}</tbody></table></div>
+    <div class="actions"><button class="btn primary" id="new">Nouveau pouvoir</button></div>`);
+  const again = (l) => pouvoirs(box, l);
+  const form = (p) => {
+    const m = modal(p ? `Modifier : ${p.name}` : 'Nouveau pouvoir supplémentaire', html`<form class="form" id="pf"><div class="grid-2">
+      <label class="field"><span>Nom</span><input name="name" required maxlength="60" value="${p ? p.name : ''}" placeholder="Invocation du loup"></label>
+      <label class="field"><span>Famille</span><input name="kind" maxlength="40" value="${p ? p.kind || '' : ''}" placeholder="Invocation, Technique, Maîtrise…"></label>
+      <label class="field"><span>Nature requise</span><select name="req_chakra">${options(s.chakraNatures, p && p.req_chakra, { empty: '—' })}</select></label>
+      <label class="field"><span>Grade minimum</span><select name="req_grade">${options(s.grades, p && p.req_grade, { empty: '—' })}</select></label>
+      <label class="field"><span>Couleur</span><input type="color" name="color" value="${(p && p.color) || '#c2410c'}"></label></div>
+      <label class="field"><span>Ce que le pouvoir permet</span><textarea name="description" rows="3" maxlength="1000">${p ? p.description || '' : ''}</textarea></label>
+      ${p ? html`<label class="check"><input type="checkbox" name="active" ${p.active ? raw('checked') : ''}><span>Actif (proposé sur les livrets)</span></label>` : ''}
+      <div class="actions"><button class="btn ghost" type="button" data-close>Annuler</button><button class="btn primary" type="submit">Enregistrer</button></div></form>`);
+    onSubmit(m.el.querySelector('#pf'), async (d) => {
+      const r = p ? await api(`/admin/powers/${p.id}`, { method: 'PUT', body: d }) : await api('/admin/powers', { method: 'POST', body: d });
+      m.close(); toast('Pouvoir enregistré'); again(r.list);
+    });
+  };
+  const rowOf = (el) => list.find((x) => String(x.id) === el.closest('tr').dataset.id);
+  box.querySelector('#new').onclick = () => form(null);
+  on(box, 'click', '[data-edit]', (e, b) => form(rowOf(b)));
+  const move = async (b, dir) => {
+    const ids = list.map((x) => x.id); const i = ids.indexOf(rowOf(b).id); const j = i + dir;
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    const r = await api('/admin/powers-order', { method: 'PUT', body: { ids } }).catch(fail); if (r) again(r.list);
+  };
+  on(box, 'click', '[data-up]', (e, b) => move(b, -1));
+  on(box, 'click', '[data-down]', (e, b) => move(b, 1));
+  on(box, 'click', '[data-del]', async (e, b) => {
+    const p = rowOf(b);
+    const msg = p.holders ? `${p.holders} ninja(s) détiennent « ${p.name} ». Le supprimer le retire de leurs livrets. Pour le garder dans l'historique, désactive-le plutôt.` : `Supprimer « ${p.name} » ?`;
+    if (!(await confirmBox(msg, { danger: true, ok: 'Supprimer' }))) return;
+    const r = await api(`/admin/powers/${p.id}`, { method: 'DELETE', body: { confirm: true } }).catch(fail); if (r) { toast('Pouvoir supprimé'); again(r.list); }
+  });
 }
 
 async function categories(box, data) {
@@ -185,21 +260,21 @@ async function reglages(box) {
       <label class="field"><span>Kanji du nom (le 1er sert de logo)</span><input name="siteKanji" maxlength="8" value="${s.siteKanji || ''}"></label>
       <label class="field"><span>Dirigeant actuel (vide = masqué)</span><input name="kage" maxlength="80" value="${s.kage || ''}" placeholder="Nom ou titre du chef du village"></label></div>
       <label class="field"><span>Texte d'accueil</span><textarea name="welcomeText" rows="2">${s.welcomeText}</textarea></label></section>
-    <section class="card mt"><h2>Univers RP</h2><p class="muted small">Les grades, natures, voies, spécialités, notes, catégories de cours et types d'opération se gèrent dans l'onglet <a href="#/admin/categories">Catégories</a>.</p>
-      <label class="field"><span>Deuxième nature de chakra à partir du grade</span><select name="secondNatureMinGrade">${options(s.grades, s.secondNatureMinGrade)}</select></label></section>
-    <section class="card mt"><h2>Règles des bataillons</h2><div class="grid-3">
-      <label class="field"><span>Affectation automatique</span><select name="autoAssignRule">${options(['equilibre', 'manuel'], s.autoAssignRule, { label: (k) => (k === 'equilibre' ? 'Répartition équilibrée' : 'Manuelle uniquement') })}</select></label>
-      <label class="field"><span>Bataillons spécialisés max. par ninja</span><input type="number" name="maxSpecialPerNinja" data-num min="0" value="${s.maxSpecialPerNinja}"></label>
-      <label class="field"><span>Correcteur des tests écrits</span><select name="testCorrector">${options(['commandement', 'chef', 'instructeur'], s.testCorrector, { label: (k) => ({ commandement: 'Le commandement', chef: 'Le chef du bataillon visé', instructeur: 'Les instructeurs' })[k] })}</select></label></div>
-      <label class="check"><input type="checkbox" name="chefsDecide" ${s.chefsDecide ? raw('checked') : ''}><span>Les chefs valident les candidatures de leur bataillon</span></label>
-      <label class="check"><input type="checkbox" name="autoSendTest" ${s.autoSendTest ? raw('checked') : ''}><span>Envoyer le test écrit automatiquement dès la candidature</span></label></section>
-    <section class="card mt"><h2>Mérite</h2><div class="grid-3">
-      <label class="field"><span>Mérite par présence</span><input type="number" name="xpPerPresence" data-num min="0" value="${s.xpPerPresence}"></label>
-      <label class="field"><span>Bonus par note (ex : S=15, SS=25)</span><input id="bonus" value="${Object.entries(s.xpBonusByNote || {}).map(([k, v]) => `${k}=${v}`).join(', ')}"></label>
-      <label class="field"><span>Rappel avant une séance (min)</span><input type="number" name="reminderMinutes" data-num min="5" value="${s.reminderMinutes}"></label></div></section>
-    <section class="card mt"><h2>Discord et accès</h2>
-      <label class="field"><span>Webhook du salon d'annonces</span><input name="discordWebhook" value="${s.discordWebhook}" placeholder="https://discord.com/api/webhooks/…"></label>
-      <label class="check"><input type="checkbox" name="allowSelfRegister" ${s.allowSelfRegister ? raw('checked') : ''}><span>Autoriser la création de compte par identifiant</span></label>
+    <section class="card mt"><h2>Univers du RP</h2><p class="muted small">Grades, natures, voies, spécialités, notes, catégories de cours et de bataillons, niveaux, types de mission et d'ordre : tout se gère dans <a href="#/admin/categories">Listes</a>. Les pouvoirs ont leur propre page : <a href="#/admin/pouvoirs">Pouvoirs supplémentaires</a>.</p>
+      <label class="field"><span>Grade qui autorise une deuxième nature de chakra</span><select name="secondNatureMinGrade">${options(s.grades, s.secondNatureMinGrade)}</select></label></section>
+    <section class="card mt"><h2>Bataillons et recrutement</h2><div class="grid-3">
+      <label class="field"><span>Placement des nouveaux ninjas en bataillon de base</span><select name="autoAssignRule">${options(['equilibre', 'manuel'], s.autoAssignRule, { label: (k) => (k === 'equilibre' ? 'Automatique : le moins rempli' : 'À la main uniquement') })}</select></label>
+      <label class="field"><span>Nombre max. de bataillons spécialisés par ninja</span><input type="number" name="maxSpecialPerNinja" data-num min="0" value="${s.maxSpecialPerNinja}"></label>
+      <label class="field"><span>Qui corrige les examens écrits</span><select name="testCorrector">${options(['commandement', 'chef', 'instructeur'], s.testCorrector, { label: (k) => ({ commandement: 'Le commandement', chef: 'Le chef du bataillon visé', instructeur: 'Les instructeurs' })[k] })}</select></label></div>
+      <label class="check"><input type="checkbox" name="chefsDecide" ${s.chefsDecide ? raw('checked') : ''}><span>Les chefs de bataillon acceptent ou refusent eux-mêmes les candidatures</span></label>
+      <label class="check"><input type="checkbox" name="autoSendTest" ${s.autoSendTest ? raw('checked') : ''}><span>Envoyer l'examen écrit dès qu'un ninja candidate</span></label></section>
+    <section class="card mt"><h2>Points de mérite et rappels</h2><div class="grid-3">
+      <label class="field"><span>Points gagnés par présence</span><input type="number" name="xpPerPresence" data-num min="0" value="${s.xpPerPresence}"></label>
+      <label class="field"><span>Points en plus selon la note (ex : S=15, SS=25)</span><input id="bonus" value="${Object.entries(s.xpBonusByNote || {}).map(([k, v]) => `${k}=${v}`).join(', ')}"></label>
+      <label class="field"><span>Rappel avant une séance (minutes)</span><input type="number" name="reminderMinutes" data-num min="5" value="${s.reminderMinutes}"></label></div></section>
+    <section class="card mt"><h2>Accès au site</h2><p class="muted small">Le bot et les rôles Discord se règlent dans <a href="#/admin/discord">Discord et bot</a>.</p>
+      <label class="field"><span>Webhook Discord du salon d'annonces</span><input name="discordWebhook" value="${s.discordWebhook}" placeholder="https://discord.com/api/webhooks/…"></label>
+      <label class="check"><input type="checkbox" name="allowSelfRegister" ${s.allowSelfRegister ? raw('checked') : ''}><span>Autoriser la création de compte avec identifiant et mot de passe (sans Discord)</span></label>
       <label class="check"><input type="checkbox" name="maintenance" ${s.maintenance ? raw('checked') : ''}><span>Mode maintenance (seuls les admins accèdent au site)</span></label>
       <label class="field"><span>Message de maintenance</span><input name="maintenanceMessage" value="${s.maintenanceMessage}"></label></section>
     <div class="actions sticky"><button class="btn primary" type="submit">Enregistrer les réglages</button></div></form>`);
@@ -210,11 +285,13 @@ async function reglages(box) {
 }
 
 async function droits(box) {
-  const { roles, perms, matrix } = await api('/admin/permissions');
-  mount(box, html`<p class="muted">Coche ce que chaque rôle peut faire. Les cases « selon réglage » du cahier des charges se règlent ici. L'administrateur a toujours tous les droits.</p>
-    <form id="pf"><div class="table-wrap"><table class="table matrix"><thead><tr><th>Permission</th>${roles.map((r) => html`<th>${r.label}</th>`)}</tr></thead>
-    <tbody>${Object.entries(perms).filter(([k]) => k !== 'admin.site').map(([k, label]) => html`<tr><td>${label}<br><code class="muted small">${k}</code></td>
-      ${roles.map((r) => html`<td class="center"><input type="checkbox" data-role="${r.key}" data-perm="${k}" ${r.key === 'admin' ? raw('checked disabled') : (matrix[r.key] || []).includes(k) ? raw('checked') : ''}></td>`)}</tr>`)}</tbody></table></div>
+  const { roles, perms, groups, matrix } = await api('/admin/permissions');
+  const row = (k) => html`<tr><td>${perms[k]}<br><code class="muted small">${k}</code></td>
+      ${roles.map((r) => html`<td class="center"><input type="checkbox" data-role="${r.key}" data-perm="${k}" aria-label="${r.label} : ${perms[k]}" ${r.key === 'admin' ? raw('checked disabled') : (matrix[r.key] || []).includes(k) ? raw('checked') : ''}></td>`)}</tr>`;
+  mount(box, html`<p class="muted">Coche ce que chaque rôle peut faire. Les rôles se cumulent : un instructeur qui est aussi chef de bataillon a les deux séries de droits.
+    L'administrateur a toujours tout. Les membres du Conseil stratégique et des pôles de la diplomatie ont leurs accès par leur place, sans case à cocher.</p>
+    <form id="pf"><div class="table-wrap"><table class="table matrix"><thead><tr><th>Ce que le rôle peut faire</th>${roles.map((r) => html`<th>${r.label}</th>`)}</tr></thead>
+    <tbody>${groups.map((g) => html`<tr class="group-row"><th colspan="${roles.length + 1}">${g.title}</th></tr>${g.perms.filter((k) => k !== 'admin.site').map(row)}`)}</tbody></table></div>
     <div class="actions sticky"><button class="btn primary" type="submit">Enregistrer les droits</button></div></form>`);
   box.querySelector('#pf').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -252,8 +329,40 @@ async function clans(box) {
 // ── Rôles Discord : ce que chaque rôle du serveur donne sur le site ───────
 const ROLE_TYPES = [
   { key: 'role', label: 'Rôle du site' }, { key: 'grade', label: 'Grade' }, { key: 'chakra', label: 'Nature de chakra' },
-  { key: 'battalion', label: 'Bataillon' }, { key: 'clan', label: 'Clan' }, { key: 'famille', label: 'Famille' }, { key: 'pole', label: 'Pôle de la diplomatie' },
+  { key: 'maitrise', label: 'Maîtrise d\'une nature' }, { key: 'pouvoir', label: 'Pouvoir supplémentaire' },
+  { key: 'battalion', label: 'Bataillon' }, { key: 'clan', label: 'Clan' }, { key: 'famille', label: 'Famille' },
+  { key: 'pole', label: 'Pôle de la diplomatie' }, { key: 'conseil', label: 'Conseil stratégique' },
 ];
+const TYPE_LABEL = Object.fromEntries(ROLE_TYPES.map((t) => [t.key, t.label]));
+
+/** Guide de mise en route du bot : chaque étape se coche toute seule quand le serveur la voit faite. */
+function botGuide(d) {
+  const e = d.env_vars || {}; const b = d.bot;
+  const steps = [
+    { ok: e.DISCORD_CLIENT_ID && e.DISCORD_CLIENT_SECRET, title: 'Créer l\'application Discord',
+      body: html`Sur <a href="https://discord.com/developers/applications" target="_blank" rel="noopener">le portail des développeurs Discord</a>, « New Application ».
+        Onglet <b>OAuth2</b> : copie le <b>Client ID</b> et le <b>Client Secret</b>, et ajoute l'adresse de redirection <code>${d.redirect}</code>.` },
+    { ok: e.DISCORD_BOT_TOKEN, title: 'Créer le bot et copier son jeton',
+      body: html`Onglet <b>Bot</b> : « Reset Token », copie le jeton (il ne s'affiche qu'une fois, ne le partage jamais).
+        Plus bas, active <b>Server Members Intent</b> : c'est lui qui permet de voir les rôles changer en direct.` },
+    { ok: e.DISCORD_GUILD_ID, title: 'Repérer l\'identifiant du serveur',
+      body: html`Dans Discord : Paramètres utilisateur › Avancés › <b>Mode développeur</b>. Puis clic droit sur le serveur › <b>Copier l'identifiant du serveur</b>.` },
+    { ok: e.DISCORD_CLIENT_ID && e.DISCORD_BOT_TOKEN && e.DISCORD_GUILD_ID, title: 'Mettre les clés sur l\'hébergeur (Railway)',
+      body: html`Railway › le service Kunren › onglet <b>Variables</b>. Ajoute <code>DISCORD_CLIENT_ID</code>, <code>DISCORD_CLIENT_SECRET</code>, <code>DISCORD_BOT_TOKEN</code>
+        et <code>DISCORD_GUILD_ID</code>, puis laisse Railway redémarrer le site (une à deux minutes). Les étapes de ce guide se cochent toutes seules.` },
+    { ok: b.ready, title: 'Inviter le bot sur le serveur',
+      body: b.invite ? html`<a class="btn small primary" href="${b.invite}" target="_blank" rel="noopener">Inviter le bot</a> Choisis ton serveur et valide. Il ne demande que trois permissions : voir les salons, écrire, intégrer des liens.
+        Place ensuite son rôle <b>au-dessus</b> des rôles qu'il doit lire.` : html`Le lien d'invitation apparaît ici dès que le jeton est en place.` },
+    { ok: d.map.length > 0, title: 'Classer les rôles du serveur',
+      body: html`Clique sur <b>Classer automatiquement</b> : le site reconnaît les rôles dont le nom correspond à un grade, une nature, un clan, une famille, un bataillon, un pouvoir ou au Conseil.
+        Vérifie, complète à la main ce qui manque, puis <b>Enregistrer</b>.` },
+    { ok: !!b.lastSync, title: 'Tout resynchroniser',
+      body: html`Le bouton <b>Tout resynchroniser</b> relit les rôles de tous les membres déjà reliés. Ensuite, chaque rôle donné ou retiré sur Discord met le livret à jour en direct.` },
+  ];
+  const done = steps.filter((x) => x.ok).length;
+  return html`<details class="card guide" ${done < steps.length ? raw('open') : ''}><summary><h2>Mettre en route le bot</h2><span class="pill ${done === steps.length ? 'ok' : 'warn'}">${done}/${steps.length} étapes</span></summary>
+    <ol class="guide-steps">${steps.map((x, i) => html`<li class="${x.ok ? 'ok' : ''}"><span class="gs-n">${x.ok ? '✓' : i + 1}</span><div><b>${x.title}</b><p class="small">${x.body}</p></div></li>`)}</ol></details>`;
+}
 async function discordRoles(box) {
   box = fresh(box);
   const d = await api('/admin/discord-roles');
@@ -269,14 +378,17 @@ async function discordRoles(box) {
     clan: state.meta.clans.map((c) => ({ v: String(c.id), l: c.name })),
     famille: (state.meta.families || []).map((f) => ({ v: String(f.id), l: f.name })),
     pole: d.poles.map((p) => ({ v: p.key, l: p.name })),
+    maitrise: s.chakraNatures.map((c) => ({ v: c, l: `Maître ${c}` })),
+    pouvoir: (d.powers || []).map((p) => ({ v: String(p.id), l: p.name })),
+    conseil: [{ v: 'conseiller', l: 'Conseiller' }, { v: 'president', l: 'Présidence' }, { v: 'observateur', l: 'Observateur' }],
   })[type] || [];
   const rows = d.map.map((m) => ({ ...m }));
   const botLine = !b.configured
     ? html`<p class="muted small">Bot non configuré : ajoute <code>DISCORD_BOT_TOKEN</code> et <code>DISCORD_GUILD_ID</code> sur Railway (guide, étapes 2 et 3). Sans bot, les rôles sont lus à chaque connexion avec Discord.</p>`
     : b.ready ? html`<p class="ok-text small">● Connecté à « ${b.guild} » · ${b.members} membres · ${b.commands} commande(s)${b.lastSync ? html` · resynchronisé ${ago(b.lastSync)}` : ''}</p>`
       : html`<p class="bad-text small">● ${b.error || (b.connecting ? 'Connexion en cours…' : 'Hors ligne')}</p>`;
-  mount(box, html`<section class="card">
-    <div class="card-head"><h2>Bot Discord</h2>
+  mount(box, html`${botGuide(d)}<section class="card mt-l">
+    <div class="card-head"><h2>État du bot</h2>
       <div class="row wrap">${b.invite ? html`<a class="btn small ghost" href="${b.invite}" target="_blank" rel="noopener">Inviter le bot sur le serveur</a>` : ''}
         ${b.ready ? html`<button class="btn small ghost" type="button" id="test-dm">M'envoyer un message test</button><button class="btn small primary" type="button" id="resync">Tout resynchroniser</button>` : ''}</div></div>
     ${botLine}
@@ -297,7 +409,8 @@ async function discordRoles(box) {
       <p class="small">Dans Discord : Paramètres utilisateur › Avancés › active le <b>Mode développeur</b>. Puis Paramètres du serveur › Rôles, clic droit sur le rôle › <b>Copier l'identifiant du rôle</b>. Avec le bot connecté, les rôles se choisissent directement par leur nom.</p></details>`}
     <div class="table-wrap mt"><table class="table"><thead><tr><th>Rôle Discord</th>${guildRoles.length ? '' : html`<th>Nom (repère)</th>`}<th>Donne</th><th>Valeur</th><th></th></tr></thead>
       <tbody id="rows"></tbody></table></div>
-    <div class="actions"><button class="btn ghost" type="button" id="add">Ajouter une correspondance</button><button class="btn primary" type="button" id="save">Enregistrer</button></div>
+    <div id="suggest-box"></div>
+    <div class="actions">${guildRoles.length ? html`<button class="btn ghost" type="button" id="auto">Classer automatiquement</button>` : ''}<button class="btn ghost" type="button" id="add">Ajouter une correspondance</button><button class="btn primary" type="button" id="save">Enregistrer</button></div>
   </section>`);
   const body = box.querySelector('#rows');
   const roleCell = (m) => (guildRoles.length
@@ -326,8 +439,24 @@ async function discordRoles(box) {
     const opts = { removals: box.querySelector('#opt-removals').checked, dm: box.querySelector('#opt-dm').checked };
     try {
       const r = await api('/admin/discord-roles', { method: 'PUT', body: { map: rows, options: opts } });
-      await refreshMe(); toast(`${r.count} correspondance(s) enregistrée(s)`);
+      await refreshMe(); toast(`${r.count} correspondance(s) enregistrée(s)`); discordRoles(box);
     } catch (err) { fail(err); }
+  };
+  // Classement automatique : propositions d'après les noms des rôles, ajoutées au tableau après validation
+  const au = box.querySelector('#auto');
+  if (au) au.onclick = async () => {
+    let sug; try { sug = await api('/admin/discord-roles/suggest'); } catch (err) { fail(err); return; }
+    const found = sug.filter((x) => !rows.some((r) => r.id === x.id));
+    const sb = box.querySelector('#suggest-box');
+    if (!found.length) { mount(sb, html`<p class="muted small mt">Aucun nouveau rôle reconnu. Les rôles restants sont à relier à la main.</p>`); return; }
+    const lab = (x) => (values(x.type).find((o) => o.v === x.value) || {}).l || x.value;
+    mount(sb, html`<section class="card warn-card mt"><h3>${found.length} rôle(s) reconnu(s)</h3><p class="small muted">Décoche ce qui ne convient pas, puis ajoute au tableau. Rien n'est appliqué avant « Enregistrer ».</p>
+      <div class="checks">${found.map((x, i) => html`<label class="check"><input type="checkbox" data-sug="${i}" checked><span><b>${x.label}</b> → ${TYPE_LABEL[x.type]} : ${lab(x)}${x.match === 'proche' ? html` <small class="muted">(nom proche)</small>` : ''}</span></label>`)}</div>
+      <div class="actions"><button class="btn primary small" type="button" id="sug-ok">Ajouter au tableau</button></div></section>`);
+    sb.querySelector('#sug-ok').onclick = () => {
+      sb.querySelectorAll('[data-sug]:checked').forEach((c) => { const x = found[Number(c.dataset.sug)]; rows.push({ id: x.id, label: x.label, type: x.type, value: x.value }); });
+      mount(sb, ''); draw(); toast('Ajouté au tableau : vérifie puis enregistre');
+    };
   };
   const rs = box.querySelector('#resync');
   if (rs) rs.onclick = async () => {

@@ -76,11 +76,23 @@ const KANJI = { Katon: '火', 'Fûton': '風', Raiton: '雷', Doton: '土', Suit
 export const nature = (n) => html`<span class="nature nature-${esc(n).normalize('NFD').replace(/[^a-z]/gi, '').toLowerCase()}"><b>${KANJI[n] || '◆'}</b>${n}</span>`;
 export const natures = (list) => (list || []).map(nature);
 export const pill = (text, tone = '') => html`<span class="pill ${tone}">${text}</span>`;
-export const badge = (b) => html`<span class="badge" title="${b.description || ''}">${b.icon || '🎖'} ${b.name}</span>`;
+export const badge = (b) => html`<span class="badge" title="${b.description || ''}">${b.icon ? html`<span class="badge-ico">${b.icon}</span>` : ''}${b.name}</span>`;
 export function batTag(b) {
   if (!b) return '';
-  return html`<a class="bat-tag" href="#/bataillons/${b.id}" style="--c:${b.color || '#0a3f30'}">${b.name}</a>`;
+  return html`<a class="bat-tag" href="#/bataillons/${b.id}" style="--c:${b.color || '#0a3f30'}">${b.sigle ? html`<b class="sigle">${b.sigle}</b>` : ''}${b.name}</a>`;
 }
+/** Même étiquette qu'un bataillon, sans lien (à placer dans une carte déjà cliquable). */
+export const batChip = (b) => html`<span class="bat-tag" style="--c:${b.color || '#0a3f30'}">${b.sigle ? html`<b class="sigle">${b.sigle}</b>` : ''}${b.name}</span>`;
+/** Maîtrise d'une nature : pastille dorée « Maître Katon » (avec la technique gagnée en info-bulle). */
+export const masteryChip = (m) => html`<span class="mastery nature-${esc(m.nature).normalize('NFD').replace(/[^a-z]/gi, '').toLowerCase()}" title="${m.technique ? `Technique de maîtrise : ${m.technique}` : 'Maîtrise reconnue : une technique supplémentaire'}"><b>${KANJI[m.nature] || '◆'}</b>Maître ${m.nature}</span>`;
+/** Pouvoir supplémentaire : pastille à la couleur du pouvoir. */
+export const powerChip = (p) => html`<span class="power" style="--c:${p.color || 'var(--accent)'}" title="${p.description || ''}">${p.name}</span>`;
+/** Petite icône SVG au trait (cloche…) : même rendu sur tous les appareils, contrairement aux emojis. */
+const ICONS = {
+  bell: '<path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+  pin: '<path d="M12 17v5"/><path d="M9 10.76V6h6v4.76l2 3.24H7z"/><path d="M8 3h8"/>',
+};
+export const icon = (name) => raw(`<svg class="i" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`);
 export const empty = (text, icon = '巻') => html`<div class="empty"><span class="empty-ico">${icon}</span><p>${text}</p></div>`;
 export const loading = () => html`<div class="loading"><span class="spinner"></span>Chargement…</div>`;
 export const STATUS_LABEL = {
@@ -90,8 +102,10 @@ export const STATUS_LABEL = {
   prevu: 'Prévu', annule: 'Annulé', termine: 'Terminé', inscrit: 'Inscrit', attente: 'Liste d\'attente',
   present: 'Présent', absent: 'Absent', en_fuite: 'En fuite', localisee: 'Localisée', capturee: 'Capturée', ramenee: 'Ramenée à Konoha', perdue: 'Perdue',
   a_valider: 'En attente de validation', valide: 'Validée', brouillon: 'À compléter',
+  emis: 'Émis, à accuser', accuse: 'Reçu', accompli: 'Accompli', echec: 'Échec',
+  prevue: 'Prévue', tenue: 'Tenue', ouverte: 'Vote ouvert', adoptee: 'Adoptée', rejetee: 'Rejetée', retiree: 'Retirée', excuse: 'Excusé',
 };
-const TONE = { accepte: 'ok', present: 'ok', terminee: 'ok', ramenee: 'ok', valide: 'ok', inscrit: 'ok', refuse: 'bad', absent: 'bad', annulee: 'bad', annule: 'bad', perdue: 'bad', en_cours: 'warn', test: 'warn', rendu: 'warn', convoque: 'warn', attente: 'warn', a_valider: 'warn' };
+const TONE = { accompli: 'ok', adoptee: 'ok', tenue: 'ok', emis: 'warn', accuse: 'info', echec: 'bad', rejetee: 'bad', ouverte: 'warn', accepte: 'ok', present: 'ok', terminee: 'ok', ramenee: 'ok', valide: 'ok', inscrit: 'ok', refuse: 'bad', absent: 'bad', annulee: 'bad', annule: 'bad', perdue: 'bad', en_cours: 'warn', test: 'warn', rendu: 'warn', convoque: 'warn', attente: 'warn', a_valider: 'warn' };
 export const status = (s) => pill(STATUS_LABEL[s] || s, TONE[s] || '');
 export function noteChip(n) {
   if (!n) return '';
@@ -208,6 +222,14 @@ export function on(root, type, selector, fn) {
   reg.set(key, handler);
   root.addEventListener(type, handler);
 }
+/**
+ * Sous-menu groupé qui passe à la ligne (rien n'est jamais caché hors de l'écran).
+ * groups : [{ title, items: [{ key, label, href, count }] }]
+ */
+export function subnav(groups, active) {
+  return html`<nav class="subnav" aria-label="Sections">${groups.filter((g) => g.items.length).map((g) => html`<div class="subnav-group">
+    ${g.title ? html`<span class="subnav-title">${g.title}</span>` : ''}<div class="subnav-items">${g.items.map((t) => html`<a href="${t.href}" class="${t.key === active ? 'on' : ''}" ${t.key === active ? raw('aria-current="page"') : ''}>${t.label}${t.count ? html` <span class="count">${t.count}</span>` : ''}</a>`)}</div></div>`)}</nav>`;
+}
 export function tabs(items, active) {
   return html`<nav class="tabs" role="tablist">${items.filter(Boolean).map((t) => html`<a role="tab" href="${t.href}" class="${t.key === active ? 'on' : ''}" aria-selected="${t.key === active}">${t.label}${t.count ? html` <span class="count">${t.count}</span>` : ''}</a>`)}</nav>`;
 }
@@ -218,3 +240,7 @@ export const catLabel = (k) => (courseCats().find((c) => c.key === k) || {}).lab
 export const opKinds = () => (state.meta && state.meta.settings.operationKinds) || [];
 export const opKind = (k) => opKinds().find((x) => x.key === k) || { key: k, label: k || '—', icon: '◆' };
 export const opLabel = (k) => { const x = opKind(k); return `${x.icon ? x.icon + ' ' : ''}${x.label}`; };
+export const orderKinds = () => (state.meta && state.meta.settings.orderKinds) || [];
+export const orderKindLabel = (k) => (orderKinds().find((x) => x.key === k) || {}).label || k || 'Ordre';
+export const PRIORITY = { basse: 'Basse', normale: 'Normale', haute: 'Haute', critique: 'Critique' };
+export const priorityPill = (p) => (p && p !== 'normale' ? pill(`Priorité ${PRIORITY[p].toLowerCase()}`, { critique: 'bad', haute: 'warn', basse: '' }[p]) : '');

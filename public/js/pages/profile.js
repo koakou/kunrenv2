@@ -1,7 +1,7 @@
 // Fiche ninja (la sienne et celle des autres), annuaire, outils du staff sur une fiche.
 import {
   api, state, html, raw, mount, can, isNinja, fmtDateTime, fmtFull, ago, status, pill, empty, nl2br, natures, avatar, badge, batTag,
-  noteChip, toast, fail, modal, confirmBox, onSubmit, options, checks, on, userLink,
+  noteChip, toast, fail, modal, confirmBox, onSubmit, options, checks, on, userLink, masteryChip, powerChip,
 } from '../lib.js';
 import { refreshMe } from '../app.js';
 import { scoutForm, placeForm } from './courses.js';
@@ -24,6 +24,8 @@ function sheet(p, { self }) {
       <h1>${p.char_name || p.display_name}</h1>
       <div class="row wrap">${p.grade ? html`<span class="grade-chip">${p.grade}</span>` : ''}${natures(p.chakra)}${p.path ? pill(p.path) : ''}
         ${p.gifts ? pill('Don héréditaire : ' + p.gifts, 'accent') : ''}${p.clan ? pill('Clan ' + p.clan.name) : ''}${p.family ? html`<span class="pill" title="${p.family.description || ''}">Famille ${p.family.name}${p.family.kind && p.family.kind !== 'Famille' ? ` · ${p.family.kind}` : ''}</span>` : ''}</div>
+      ${p.masteries.length || p.powers.length ? html`<div class="row wrap mt">${p.masteries.map(masteryChip)}${p.powers.map(powerChip)}</div>` : ''}
+      ${p.council ? html`<p class="small mt"><a href="#/conseil" class="pill accent">Conseil stratégique · ${p.council.title || { president: 'Présidence', conseiller: 'Conseiller', observateur: 'Observateur' }[p.council.rank]}</a></p>` : ''}
       <div class="row wrap mt">${p.battalions.map(batTag)}</div>
     </div>
     <div class="stat-col"><div class="big-stat"><b data-count="${p.xp}">${p.xp}</b><small>points de mérite</small></div>${xpBar(p)}</div>
@@ -41,15 +43,19 @@ function sheet(p, { self }) {
       ${p.specialties.length ? html`<h3>Spécialités</h3><div class="tags">${p.specialties.map((x) => pill(x))}</div>` : ''}
       ${p.squads.length ? html`<h3>Escouades</h3><div class="tags">${p.squads.map((x) => html`<a class="pill" href="#/escouades/${x.id}">${x.name}</a>`)}</div>` : ''}
     </section>
-    <section class="card"><h2>Distinctions</h2>${p.badges.length ? html`<div class="tags">${p.badges.map(badge)}</div>` : empty('Aucune distinction pour l\'instant.', '🎖')}
+    <section class="card"><h2>Distinctions</h2>${p.badges.length ? html`<div class="tags">${p.badges.map(badge)}</div>` : empty('Aucune distinction pour l\'instant.', '章')}
       <h3>Cours validés</h3>${p.completions.length ? html`<ul class="list">${p.completions.map((c) => html`<li><a href="#/cours/${c.id}">${c.title}</a><small class="muted">${fmtFull(c.at)}</small></li>`)}</ul>` : html`<p class="muted small">Aucun.</p>`}
     </section>
   </div>
+  ${p.masteries.length || p.powers.length ? html`<section class="card mt-l"><h2>Maîtrises et pouvoirs supplémentaires</h2><div class="grid-2">
+    <div>${p.masteries.length ? html`<ul class="list">${p.masteries.map((m) => html`<li><span>${masteryChip(m)}<br><small class="muted">${m.technique ? `Technique de maîtrise : ${m.technique}` : 'Technique supplémentaire à préciser'} · ${fmtFull(m.at)}</small></span></li>`)}</ul>` : html`<p class="muted small">Aucune nature maîtrisée.</p>`}</div>
+    <div>${p.powers.length ? html`<ul class="list">${p.powers.map((x) => html`<li><span>${powerChip(x)}<br><small class="muted">${x.note || x.description || ''}</small></span></li>`)}</ul>` : html`<p class="muted small">Aucun pouvoir supplémentaire.</p>`}</div>
+  </div></section>` : ''}
   <section class="card mt-l"><h2>Historique des entraînements</h2>
     ${p.history.length ? html`<div class="table-wrap"><table class="table"><thead><tr><th>Séance</th><th>Date</th><th>Présence</th><th>Note</th><th>Remarque</th></tr></thead>
     <tbody>${p.history.map((h) => html`<tr><td><a href="#/evenements/${h.id}">${h.title}</a></td><td class="small">${fmtDateTime(h.starts_at)}</td><td>${h.presence ? status(h.presence) : '—'}</td><td>${noteChip(h.note)}</td><td class="small">${h.comment || ''}</td></tr>`)}</tbody></table></div>` : empty('Aucun entraînement suivi.')}
   </section>
-  ${p.operations.length ? html`<section class="card mt-l"><h2>Opérations</h2><ul class="list">${p.operations.map((o) => html`<li><a href="#/operations/${o.id}"><b>${o.name}</b><small>${o.kind} · ${fmtDateTime(o.starts_at)}${o.role ? ' · ' + o.role : ''}${o.distinction ? ' · 🏅 ' + o.distinction : ''}</small></a>${status(o.response)}</li>`)}</ul></section>` : ''}
+  ${p.operations.length ? html`<section class="card mt-l"><h2>Opérations</h2><ul class="list">${p.operations.map((o) => html`<li><a href="#/operations/${o.id}"><b>${o.name}</b><small>${o.kind} · ${fmtDateTime(o.starts_at)}${o.role ? ' · ' + o.role : ''}${o.distinction ? ' · distinction : ' + o.distinction : ''}</small></a>${status(o.response)}</li>`)}</ul></section>` : ''}
   <details class="card mt-l"><summary><b>Parcours dans les bataillons</b></summary><ul class="list">${p.assignments.map((a) => html`<li><span><b>${a.battalion}</b> <small class="muted">depuis ${fmtFull(a.start_at)}${a.end_at ? ` jusqu'au ${fmtFull(a.end_at)}` : ''} · ${a.reason || ''}${a.end_reason ? ' → ' + a.end_reason : ''}</small></span>${a.end_at ? '' : pill('actif', 'ok')}</li>`)}</ul></details>`;
 }
 
@@ -88,7 +94,7 @@ export async function me(main) {
       <p class="muted small">Le grade, les natures, le clan, la famille et les bataillons sont modifiés par le staff.</p>
       <div class="actions"><button class="btn primary" type="submit">Enregistrer</button></div></form></section>` : ''}
     <section class="card mt-l"><h2>Compte</h2>
-      <p class="small">${p.discord ? '✔ Compte lié à Discord.' : 'Compte local.'} ${p.has_password ? 'Mot de passe défini.' : 'Pas de mot de passe (connexion Discord uniquement).'}</p>
+      <p class="small">${p.discord ? 'Compte lié à Discord.' : 'Compte local.'} ${p.has_password ? 'Mot de passe défini.' : 'Pas de mot de passe (connexion Discord uniquement).'}</p>
       <h3>Notifications sur cet appareil</h3>
       <div class="push-box" id="push-box"><p class="muted small">Vérification…</p></div>
       ${p.discord && s.discordDM ? html`<label class="check small mt"><input type="checkbox" id="dm-pref" ${p.discord_dm ? raw('checked') : ''}><span>Recevoir aussi mes notifications en message privé Discord</span></label>` : ''}
@@ -134,6 +140,7 @@ export async function view(main, { id }) {
       ${can('scouting.write') ? html`<button class="btn small ghost" id="scout">Signaler (repérage)</button>` : ''}
       ${can('scouting.review') || can('application.decide') ? html`<button class="btn small ghost" id="convoke">Convoquer à un test</button>` : ''}
       ${can('badge.award') ? html`<button class="btn small ghost" id="award">Remettre une distinction</button>` : ''}
+      ${can('power.grant') && p.roles.length ? html`<button class="btn small ghost" id="powers">Maîtrises et pouvoirs</button>` : ''}
       ${can('user.manage') ? html`<button class="btn small ${p.status === 'suspendu' ? '' : 'danger'}" id="suspend">${p.status === 'suspendu' ? 'Réactiver' : 'Suspendre'}</button>` : ''}
     </div>` : ''}
     ${sheet(p, { self: false })}
@@ -196,23 +203,64 @@ export async function view(main, { id }) {
       <label class="field"><span>Motif</span><input name="reason" maxlength="300"></label><div class="actions"><button class="btn primary" type="submit">Remettre</button></div></form>`);
     onSubmit(m.el.querySelector('#wf'), async (d) => { await api(`/users/${id}/badges`, { method: 'POST', body: d }); m.close(); toast('Distinction remise'); reload(); });
   };
+  if ($('#powers')) $('#powers').onclick = () => powersForm(p, s, reload);
   if ($('#suspend')) $('#suspend').onclick = async () => {
     const to = p.status === 'suspendu' ? 'actif' : 'suspendu';
     if (await confirmBox(to === 'suspendu' ? 'Suspendre ce compte ? Il sera déconnecté.' : 'Réactiver ce compte ?', { danger: to === 'suspendu' })) { await api(`/users/${id}`, { method: 'PATCH', body: { status: to } }).catch(fail); reload(); }
   };
 }
 
+/** Maîtrises de nature et pouvoirs supplémentaires d'un ninja (staff avec le droit « power.grant »). */
+async function powersForm(p, s, done) {
+  const powers = await api('/powers');
+  const has = new Set(p.powers.map((x) => x.id));
+  const mastered = new Map(p.masteries.map((m) => [m.nature, m]));
+  const m = modal(`Maîtrises et pouvoirs de ${p.char_name || p.display_name}`, html`<div class="stack">
+    <section><h3>Maîtrise des natures</h3><p class="muted small">Un maître de sa nature gagne une technique supplémentaire. Le ninja est prévenu et la nouvelle s'affiche au village.</p>
+      ${p.chakra.length ? html`<div class="stack">${p.chakra.map((n) => html`<form class="row wrap mastery-row" data-nature="${n}">${natures([n])}
+        <input name="technique" maxlength="120" class="grow" placeholder="Technique gagnée (facultatif)" value="${mastered.has(n) ? mastered.get(n).technique || '' : ''}">
+        <button class="btn small ${mastered.has(n) ? 'ghost' : 'primary'}" type="submit">${mastered.has(n) ? 'Mettre à jour' : 'Reconnaître maître'}</button>
+        ${mastered.has(n) ? html`<button class="btn small danger" type="button" data-unmaster="${n}">Retirer</button>` : ''}</form>`)}</div>`
+    : html`<p class="muted small">Ce ninja n'a pas encore de nature de chakra.</p>`}</section>
+    <section><h3>Pouvoirs supplémentaires</h3>
+      <div class="power-pick">${powers.map((x) => html`<div class="power-row"><span class="grow">${powerChip(x)}<br><small class="muted">${x.description || ''}${x.req_chakra ? ` · nature ${x.req_chakra} requise` : ''}${x.req_grade ? ` · grade ${x.req_grade}+` : ''}</small></span>
+        ${has.has(x.id) ? html`<button class="btn small danger" type="button" data-unpower="${x.id}">Retirer</button>` : html`<button class="btn small primary" type="button" data-power="${x.id}">Accorder</button>`}</div>`)}</div>
+      <p class="muted small">La liste se gère dans Administration › Pouvoirs supplémentaires.</p></section></div>`, { wide: true });
+  const after = (r, msg) => { if (!r) return; toast(msg); m.close(); done(); };
+  on(m.el, 'submit', '[data-nature]', async (e, f) => {
+    e.preventDefault();
+    after(await api(`/users/${p.id}/masteries`, { method: 'POST', body: { nature: f.dataset.nature, technique: f.technique.value } }).catch(fail), `Maîtrise ${f.dataset.nature} enregistrée`);
+  });
+  on(m.el, 'click', '[data-unmaster]', async (e, b) => {
+    if (await confirmBox(`Retirer la maîtrise ${b.dataset.unmaster} ?`, { danger: true })) after(await api(`/users/${p.id}/masteries/${encodeURIComponent(b.dataset.unmaster)}`, { method: 'DELETE' }).catch(fail), 'Maîtrise retirée');
+  });
+  on(m.el, 'click', '[data-power]', async (e, b) => {
+    const x = powers.find((y) => String(y.id) === b.dataset.power);
+    let r = await api(`/users/${p.id}/powers`, { method: 'POST', body: { power_id: x.id } }).catch((err) => err);
+    if (r instanceof Error) {
+      if (!(await confirmBox(`${r.message}. Accorder quand même (dérogation) ?`, { ok: 'Accorder quand même' }))) return;
+      r = await api(`/users/${p.id}/powers`, { method: 'POST', body: { power_id: x.id, force: true } }).catch(fail);
+    }
+    after(r, `${x.name} accordé`);
+  });
+  on(m.el, 'click', '[data-unpower]', async (e, b) => {
+    if (await confirmBox('Retirer ce pouvoir du livret ?', { danger: true })) after(await api(`/users/${p.id}/powers/${b.dataset.unpower}`, { method: 'DELETE' }).catch(fail), 'Pouvoir retiré');
+  });
+}
+
 // ── Annuaire ─────────────────────────────────────────────────────────────
 export async function directory(main, { query }) {
   if (!isNinja()) { const e = new Error('Accès ninja requis'); throw e; }
   const s = state.meta.settings;
-  const bats = await api('/battalions');
+  const [bats, powers] = await Promise.all([api('/battalions'), api('/powers')]);
   mount(main, html`<section class="page">
-    <header class="page-head"><div><h1>Registre des ninjas</h1><p class="muted">Recherche par nom, bataillon ou nature.</p></div></header>
+    <header class="page-head"><div><h1>Registre des ninjas</h1><p class="muted">Recherche par nom, bataillon, nature, maîtrise ou pouvoir.</p></div></header>
     <div class="filters">
       <input type="search" id="q" placeholder="Nom…" value="${query.q || ''}">
       <select id="bat"><option value="">Tous les bataillons</option>${options(bats, query.bataillon, { value: (b) => b.id, label: (b) => b.name })}</select>
       <select id="nat"><option value="">Toutes les natures</option>${options(s.chakraNatures, query.nature)}</select>
+      <select id="mas"><option value="">Maîtres ou non</option>${options(s.chakraNatures, query.maitre, { label: (n) => `Maîtres ${n}` })}</select>
+      <select id="pow"><option value="">Tous les pouvoirs</option>${options(powers, query.pouvoir, { value: (x) => x.id, label: (x) => x.name })}</select>
       <select id="clan"><option value="">Tous les clans</option>${options(state.meta.clans, '', { value: (c) => c.id, label: (c) => c.name })}</select>
       ${(state.meta.families || []).length ? html`<select id="fam"><option value="">Toutes les familles</option>${options(state.meta.families, '', { value: (f) => f.id, label: (f) => f.name })}</select>` : ''}
       ${can('user.manage') ? html`<select id="role"><option value="">Tous les ninjas</option><option value="visiteur">Aspirants</option>${options(state.meta.roles, '', { value: (r) => r.key, label: (r) => r.label })}</select>
@@ -224,11 +272,12 @@ export async function directory(main, { query }) {
     const p = new URLSearchParams();
     const v = (sel) => { const el = main.querySelector(sel); return el ? (el.type === 'checkbox' ? (el.checked ? '1' : '') : el.value) : ''; };
     if (v('#q')) p.set('q', v('#q')); if (v('#bat')) p.set('battalion', v('#bat')); if (v('#nat')) p.set('chakra', v('#nat')); if (v('#clan')) p.set('clan', v('#clan')); if (v('#fam')) p.set('family', v('#fam'));
+    if (v('#mas')) p.set('mastery', v('#mas')); if (v('#pow')) p.set('power', v('#pow'));
     if (v('#role')) p.set('role', v('#role')); if (v('#unassigned')) p.set('unassigned', '1');
     const users = await api('/users?' + p);
     mount(main.querySelector('#res'), users.length ? html`<p class="muted small">${users.length} résultat(s)</p><div class="ninja-grid">${users.map((u) => html`<a class="ninja-card" href="#/ninjas/${u.id}">
       ${avatar(u, 48)}<div><b>${u.char_name || u.display_name}</b><small>${u.grade || (u.roles.length ? '' : 'Aspirant')}${u.clan ? ' · ' + u.clan : ''}${u.family ? ' · ' + u.family : ''}</small>
-      <div class="row wrap">${natures(u.chakra)}</div><small class="muted clamp">${u.battalions || 'Sans bataillon'}</small></div><span class="xp" title="Points de mérite">${u.xp} pts</span></a>`)}</div>` : empty('Aucun ninja trouvé.'));
+      <div class="row wrap">${natures(u.chakra)}${u.masteries.length ? html`<span class="pill small accent" title="Maîtrise : ${u.masteries.join(', ')}">Maître</span>` : ''}${u.power_count ? html`<span class="pill small" title="Pouvoirs supplémentaires">${u.power_count} pouvoir${u.power_count > 1 ? 's' : ''}</span>` : ''}</div><small class="muted clamp">${u.battalions || 'Sans bataillon'}</small></div><span class="xp" title="Points de mérite">${u.xp} pts</span></a>`)}</div>` : empty('Aucun ninja trouvé.'));
   };
   main.querySelectorAll('.filters input, .filters select').forEach((el) => el.addEventListener('input', () => { clearTimeout(t); t = setTimeout(load, 250); }));
   load();

@@ -11,7 +11,7 @@ export async function list(main) {
   const active = ops.filter((o) => ['planifiee', 'en_cours'].includes(o.status));
   const past = ops.filter((o) => !['planifiee', 'en_cours'].includes(o.status));
   const row = (o) => html`<a class="op-card op-${o.kind} st-${o.status}" href="#/operations/${o.id}">
-    <div class="row between"><span class="pill">${opLabel(o.kind)}</span>${status(o.status)}</div>
+    <div class="row between"><span class="row"><span class="pill">${opLabel(o.kind)}</span>${o.rank ? html`<span class="pill rank-pill">Rang ${o.rank}</span>` : ''}</span>${status(o.status)}</div>
     <h3>${o.name}</h3><p class="muted small">${fmtDateTime(o.starts_at)}${o.location ? ' · ' + o.location : ''}</p>
     ${opKind(o.kind).target && o.target_name ? html`<p class="small">Cible : <b>${o.target_name}</b> ${o.target_status ? status(o.target_status) : ''}</p>` : ''}
     <div class="tags">${o.battalions.map((b) => html`<span class="bat-tag" style="--c:${b.color}">${b.name}</span>`)}</div>
@@ -35,6 +35,7 @@ async function opForm(o, done) {
       <label class="field"><span>Nom</span><input name="name" required maxlength="120" value="${o ? o.name : ''}"></label>
       <label class="field"><span>Date et heure</span><input type="datetime-local" name="starts_at" value="${toLocalInput(o ? o.starts_at : Date.now() + 864e5)}"></label>
       <label class="field"><span>Lieu</span><input name="location" maxlength="120" value="${o ? o.location || '' : ''}"></label>
+      <label class="field"><span>Rang de mission</span><select name="rank">${options(state.meta.settings.missionRanks || [], o ? o.rank : '', { empty: '—' })}</select></label>
     </div>
     <label class="field"><span>Objectifs</span><textarea name="objectives" rows="3">${o ? o.objectives || '' : ''}</textarea></label>
     <label class="field cap-only" ${opKind(o ? o.kind : (opKinds()[0] || {}).key).target ? '' : raw('style="display:none"')}><span>Cible à suivre</span><input name="target_name" maxlength="120" value="${o ? o.target_name || '' : ''}"></label>
@@ -62,7 +63,7 @@ export async function detail(main, { id }) {
   mount(main, html`<section class="page">
     <a class="back" href="#/operations">← Opérations</a>
     <header class="page-head op-head op-${o.kind}"><div><p class="eyebrow">${opLabel(o.kind)} · déclarée par ${o.author || '—'}</p><h1>${o.name}</h1>
-      <p class="muted">${fmtDateTime(o.starts_at)}${o.location ? ' · ' + o.location : ''}</p><div class="row">${status(o.status)}${opKind(o.kind).target && o.target_status ? status(o.target_status) : ''}</div></div>
+      <p class="muted">${fmtDateTime(o.starts_at)}${o.location ? ' · ' + o.location : ''}${o.rank ? ` · mission de rang ${o.rank}` : ''}${o.order_id ? html` · <a href="#/ordres/${o.order_id}">sur ordre du Conseil</a>` : ''}</p><div class="row">${status(o.status)}${opKind(o.kind).target && o.target_status ? status(o.target_status) : ''}</div></div>
       <div class="row wrap">
         ${o.my && open ? html`<button class="btn ${o.my.response === 'present' ? 'primary' : 'ghost'}" data-respond="present">Je serai présent</button><button class="btn ${o.my.response === 'absent' ? 'danger' : 'ghost'}" data-respond="absent">Absent</button>` : ''}
         ${manage ? html`<button class="btn ghost small" id="edit">Modifier</button>
@@ -89,7 +90,7 @@ export async function detail(main, { id }) {
         <td>${manage ? html`<select data-f="response">${options(['en_attente', 'present', 'absent'], m.response, { label: (s) => STATUS_LABEL[s] })}</select>` : status(m.response)}</td>
         <td>${manage ? html`<input data-f="role" value="${m.role || ''}" placeholder="ex : Barrière">` : m.role || ''}</td>
         <td>${manage ? html`<input data-f="means" value="${m.means || ''}" placeholder="Techniques, dons…">` : m.means || ''}</td>
-        <td>${manage ? html`<input data-f="distinction" value="${m.distinction || ''}" placeholder="—">` : m.distinction ? '🏅 ' + m.distinction : ''}</td>
+        <td>${manage ? html`<input data-f="distinction" value="${m.distinction || ''}" placeholder="—">` : m.distinction || ''}</td>
         ${manage ? html`<td><button class="icon-btn" data-rm="${m.user_id}" title="Retirer">✕</button></td>` : ''}</tr>`)}</tbody></table></div>` : empty('Personne n\'est mobilisé.')}
     </section>
     <section class="card mt-l"><h2>Compte rendu</h2>

@@ -35,7 +35,8 @@ export async function catalog(main, { query }) {
       ${canCreate ? html`<a class="btn primary" href="#/studio">Programmer une séance</a>` : ''}</header>
     ${tabs([{ key: 'seances', label: 'Séances à venir', href: '#/cours?vue=seances', count: events.length }, { key: 'catalogue', label: 'Catalogue', href: '#/cours?vue=catalogue', count: courses.length }], tab)}
     ${tab === 'seances' ? html`${filters}<div id="ev-list" class="event-list"></div>` : html`
-      <div class="filters"><select id="f-cat"><option value="">Toutes les catégories</option>${options(courseCats().map((x) => x.key), '', { label: catLabel })}</select><label class="check"><input type="checkbox" id="f-rec"><span>Recommandés pour moi</span></label></div>
+      <div class="filters"><select id="f-cat"><option value="">Toutes les catégories</option>${options(courseCats().map((x) => x.key), '', { label: catLabel })}</select>
+        <select id="f-lvl"><option value="">Tous les niveaux</option>${options(state.meta.settings.courseLevels || [], '')}</select><label class="check"><input type="checkbox" id="f-rec"><span>Recommandés pour moi</span></label></div>
       <div class="course-grid" id="c-list"></div>`}
   </section>`);
   if (tab === 'seances') {
@@ -50,16 +51,17 @@ export async function catalog(main, { query }) {
   } else {
     const draw = () => {
       const rec = main.querySelector('#f-rec').checked;
-      const cat = main.querySelector('#f-cat').value;
-      const list = courses.filter((c) => (!rec || c.recommended) && (!cat || c.category === cat));
+      const cat = main.querySelector('#f-cat').value; const lvl = main.querySelector('#f-lvl').value;
+      const list = courses.filter((c) => (!rec || c.recommended) && (!cat || c.category === cat) && (!lvl || c.level === lvl));
       mount(main.querySelector('#c-list'), list.length ? html`${list.map((c) => html`<a class="course-card ${c.recommended ? 'rec' : ''}" href="#/cours/${c.id}">
-        <div class="row between"><span class="pill">${catLabel(c.category)}</span>${c.official ? pill('Officiel', 'ok') : pill('Communautaire')}</div>
+        <div class="row between"><span class="row"><span class="pill">${catLabel(c.category)}</span>${c.level ? html`<span class="pill level">${c.level}</span>` : ''}</span>${c.official ? pill('Officiel', 'ok') : pill('Communautaire')}</div>
         <h3>${c.title}</h3><p class="muted small clamp">${c.description || ''}</p>
-        <div class="row wrap">${c.chakra ? natures([c.chakra]) : ''}${c.specialty ? pill(c.specialty) : ''}${c.unlock_battalion ? pill('→ ' + c.unlock_battalion, 'accent') : ''}${c.grants_ninja ? pill('Donne l\'accès ninja', 'accent') : ''}</div>
-        <p class="small muted">${c.upcoming} séance(s) à venir · ${c.graduates} diplômé(s)${c.completed ? ' · ✔ validé' : ''}${c.recommended ? ' · ★ recommandé' : ''}</p></a>`)}` : empty('Aucun cours.'));
+        <div class="row wrap">${c.chakra ? natures([c.chakra]) : ''}${c.specialty ? pill(c.specialty) : ''}${c.unlock_battalion ? pill('Prépare : ' + c.unlock_battalion, 'accent') : ''}${c.grants_ninja ? pill('Donne l\'accès ninja', 'accent') : ''}${c.grants_mastery ? pill(`Rend maître ${c.grants_mastery}`, 'accent') : ''}</div>
+        <p class="small muted">${c.upcoming} séance(s) à venir · ${c.graduates} diplômé(s)${c.completed ? ' · déjà validé' : ''}${c.recommended ? ' · recommandé pour toi' : ''}</p></a>`)}` : empty('Aucun cours.'));
     };
     main.querySelector('#f-rec').addEventListener('change', draw);
     main.querySelector('#f-cat').addEventListener('change', draw);
+    main.querySelector('#f-lvl').addEventListener('change', draw);
     draw();
   }
 }
@@ -74,7 +76,7 @@ export async function course(main, { id }) {
   const canEdit = can('attendance.manage') || can('battalion.admin') || (state.me && c.created_by === state.me.id);
   mount(main, html`<section class="page">
     <a class="back" href="#/cours?vue=catalogue">← Catalogue</a>
-    <header class="page-head"><div><p class="eyebrow">${catLabel(c.category)} · ${c.official ? 'Officiel' : 'Communautaire'}</p><h1>${c.title}</h1></div>
+    <header class="page-head"><div><p class="eyebrow">${catLabel(c.category)}${c.level ? ` · ${c.level}` : ''} · ${c.official ? 'Officiel' : 'Communautaire'}${c.grants_mastery ? ` · épreuve de maîtrise ${c.grants_mastery}` : ''}</p><h1>${c.title}</h1></div>
       <div class="row">${canEdit ? html`<button class="btn ghost" id="edit">Modifier</button><button class="btn ghost danger-text" id="del">Supprimer</button>` : ''}${can('event.create') ? html`<a class="btn primary" href="#/studio?cours=${c.id}">Programmer une séance</a>` : ''}</div></header>
     <div class="grid-2">
       <section class="card"><h2>Présentation</h2><p>${nl2br(c.description || 'Pas de description.')}</p>
@@ -109,7 +111,10 @@ async function courseForm(c, done) {
       <label class="field"><span>Grade minimum</span><select name="min_grade">${options(s.grades, c && c.min_grade, { empty: '—' })}</select></label>
       <label class="field"><span>Débloque le bataillon</span><select name="unlock_battalion_id" data-num>${options(bats, c && c.unlock_battalion_id, { empty: '—', value: (b) => b.id, label: (b) => b.name })}</select></label>
       <label class="field"><span>Promeut au grade</span><select name="unlock_grade">${options(s.grades, c && c.unlock_grade, { empty: '—' })}</select></label>
+      <label class="field"><span>Niveau</span><select name="level">${options(s.courseLevels || [], c && c.level, { empty: '—' })}</select></label>
+      ${can('power.grant') ? html`<label class="field"><span>Épreuve de maîtrise de</span><select name="grants_mastery">${options(s.chakraNatures, c && c.grants_mastery, { empty: '— (cours ordinaire)' })}</select></label>` : ''}
     </div>
+    ${can('power.grant') ? html`<p class="muted small">Une épreuve de maîtrise rend le ninja maître de la nature choisie quand l'instructeur valide le cours (s'il possède cette nature).</p>` : ''}
     ${can('event.official') ? html`<label class="check"><input type="checkbox" name="official" ${!c || c.official ? raw('checked') : ''}><span>Cours officiel (sinon communautaire)</span></label>` : html`<p class="muted small">Ton cours sera publié comme cours communautaire.</p>`}
     ${can('user.manage') ? html`<label class="check"><input type="checkbox" name="grants_ninja" ${c && c.grants_ninja ? raw('checked') : ''}><span>Valider ce cours donne l'accès ninja (fin d'académie)</span></label>` : ''}
     ${c ? html`<label class="check"><input type="checkbox" name="active" ${c.active ? raw('checked') : ''}><span>Visible dans le catalogue</span></label>` : ''}
@@ -157,7 +162,7 @@ export async function event(main, { id }) {
       ${managed ? html`<section class="card"><h2>Gestion</h2><div class="row wrap">
         <button class="btn ghost small" id="edit">Modifier</button>
         <button class="btn ghost small" id="add">Ajouter un participant</button>
-        ${e.status === 'prevu' ? html`<button class="btn small" id="notify">📣 Prévenir les inscrits</button>` : ''}
+        ${e.status === 'prevu' ? html`<button class="btn small" id="notify">Prévenir les inscrits</button>` : ''}
         ${!e.plan && state.me.locker ? html`<button class="btn ghost small" id="plan-pick">Joindre une préparation</button>` : ''}
         ${e.status === 'prevu' && past ? html`<button class="btn small" id="close">Clôturer la séance</button>` : ''}
         ${e.status === 'prevu' ? html`<button class="btn danger small" id="cancel">Annuler</button>` : ''}
@@ -255,7 +260,7 @@ function notifyForm(e) {
     <p class="muted small">${n ? `${n} personne(s) inscrite(s) ou en liste d'attente` : 'Personne n\'est inscrit pour l\'instant'}. Le message arrive en notification sur le site, sur le téléphone de ceux qui ont activé les notifications, et en message privé Discord si le bot est réglé pour.</p>
     <div class="chips">${quick.map((q) => html`<button type="button" class="chip" data-q="${q}">${q.length > 50 ? q.slice(0, 48) + '…' : q}</button>`)}</div>
     <label class="field"><span>Message</span><textarea name="message" rows="3" maxlength="500" required></textarea></label>
-    <div class="actions"><button class="btn ghost" type="button" data-close>Annuler</button><button class="btn primary" type="submit">📣 Envoyer</button></div></form>`);
+    <div class="actions"><button class="btn ghost" type="button" data-close>Annuler</button><button class="btn primary" type="submit">Envoyer</button></div></form>`);
   const ta = m.el.querySelector('textarea');
   on(m.el, 'click', '[data-q]', (ev, b) => { ta.value = b.dataset.q; ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); });
   onSubmit(m.el.querySelector('#nf'), async (d) => {
@@ -317,7 +322,9 @@ export async function placeForm(userId, u, done) {
   });
 }
 
-export async function eventForm({ ev = null, courseId = null, battalionId = null, lockerId = null, done } = {}) {
+export async function eventForm({ ev = null, courseId = null, battalionId = null, lockerId = null, order = null, done } = {}) {
+  // Séance programmée en réponse à un ordre du Conseil : titre, consignes et bataillon repris de l'ordre
+  if (order && !battalionId && order.battalions && order.battalions.length) battalionId = order.battalions[0].id;
   const [courses, bats, preps] = await Promise.all([api('/courses'), api('/battalions'), ev ? [] : preparations()]);
   const manageable = bats.filter((b) => b.can_manage || can('event.create'));
   const m = modal(ev ? 'Modifier la séance' : 'Programmer une séance', html`<form class="form" id="ef">
@@ -326,8 +333,9 @@ export async function eventForm({ ev = null, courseId = null, battalionId = null
       <label class="field"><span>Cours du catalogue</span><select name="course_id" data-num id="ef-course">${options(courses, ev ? ev.course_id : courseId, { empty: '— Aucun (séance libre)', value: (c) => c.id, label: (c) => c.title })}</select></label>
     </div>
     ${preps.length ? html`<label class="field"><span>Préparation du casier (déroulé de la séance)</span>${prepSelect(preps, lockerId)}</label>` : ''}
-    <label class="field"><span>Titre</span><input name="title" id="ef-title" required maxlength="120" value="${ev ? ev.title : ''}"></label>
-    <label class="field"><span>Description</span><textarea name="description" rows="3">${ev ? ev.description || '' : ''}</textarea></label>
+    ${order ? html`<p class="hint">En réponse à l'ordre <b>${order.ref || ''} ${order.title}</b>. La séance sera reliée à l'ordre, qui passera « en cours ».</p><input type="hidden" name="order_id" value="${order.id}">` : ''}
+    <label class="field"><span>Titre</span><input name="title" id="ef-title" required maxlength="120" value="${ev ? ev.title : order ? order.title : ''}"></label>
+    <label class="field"><span>Description</span><textarea name="description" rows="3">${ev ? ev.description || '' : order ? order.objective || '' : ''}</textarea></label>
     <div class="grid-3">
       <label class="field"><span>Date et heure</span><input type="datetime-local" name="starts_at" required value="${toLocalInput(ev ? ev.starts_at : Date.now() + 864e5)}"></label>
       <label class="field"><span>Durée (min)</span><input type="number" name="duration_min" data-num min="5" max="1440" value="${ev ? ev.duration_min : 90}"></label>

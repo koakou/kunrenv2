@@ -73,7 +73,7 @@ export async function pushControl(el, { compact = false, onDone } = {}) {
     on: '✔ Notifications activées sur cet appareil.',
   }[st];
   mount(el, html`<p class="small ${st === 'on' ? 'ok-text' : compact ? '' : 'muted'}">${text}</p>
-    ${st === 'off' ? html`<div class="row wrap"><button type="button" class="btn ${compact ? 'primary small' : 'primary small'}" data-push="on">🔔 Activer les notifications</button></div>` : ''}
+    ${st === 'off' ? html`<div class="row wrap"><button type="button" class="btn ${compact ? 'primary small' : 'primary small'}" data-push="on">Activer les notifications</button></div>` : ''}
     ${st === 'on' && !compact ? html`<div class="row wrap"><button type="button" class="btn ghost small" data-push="test">Envoyer un test</button><button type="button" class="btn ghost small" data-push="off">Désactiver sur cet appareil</button></div>` : ''}`);
   el.onclick = async (e) => {
     const b = e.target.closest('[data-push]'); if (!b) return;

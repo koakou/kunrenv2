@@ -85,6 +85,41 @@ exports.seedDemo = function seedDemo() {
     run("INSERT INTO call_applications(call_id, user_id, answers, status, message, notes, decided_by) VALUES (?,?,?, 'entretien', ?, ?, ?)", call, ids.chefmedic,
       JSON.stringify(['Sur le terrain, c\'est le poste de soins qui décide de qui rentre. La stratégie doit en tenir compte dès le départ.', 'Placer un médecin dans chaque mobilisation et préparer les replis avec le bataillon médical.']),
       'Samedi 21 h, salle du Conseil.', 'Profil solide côté soins, à creuser sur la stratégie générale.', ids.commandant);
+
+    // Maîtrises de nature et pouvoirs supplémentaires
+    run('INSERT INTO user_masteries(user_id, nature, technique, granted_by) VALUES (?,?,?,?)', ids.kage, 'Katon', 'Tempête de cendres ardentes', ids.kage);
+    run('INSERT INTO user_masteries(user_id, nature, technique, granted_by) VALUES (?,?,?,?)', ids.commandant, 'Doton', 'Forteresse de pierre', ids.kage);
+    const power = (n) => get('SELECT id FROM powers WHERE name = ?', n).id;
+    run('INSERT INTO user_powers(user_id, power_id, granted_by) VALUES (?,?,?)', ids.kage, power('Hiraishin'), ids.kage);
+    run('INSERT INTO user_powers(user_id, power_id, granted_by, note) VALUES (?,?,?,?)', ids.yuki, power('Invocation de l\'aigle'), ids.kage, 'Aigle royal, lié depuis l\'enfance');
+    run('INSERT INTO user_powers(user_id, power_id, granted_by) VALUES (?,?,?)', ids.evaluatrice, power('Maître du Fûinjutsu'), ids.kage);
+
+    // Conseil stratégique : membres, ordres adressés aux bataillons et aux instructeurs, réunion, vote
+    run("INSERT INTO council_members(user_id, rank, title) VALUES (?, 'president', 'Présidence du Conseil')", ids.kage);
+    run("INSERT INTO council_members(user_id, rank, title) VALUES (?, 'conseiller', 'Stratégie et mobilisation')", ids.commandant);
+    run("INSERT INTO council_members(user_id, rank) VALUES (?, 'observateur')", ids.evaluatrice);
+    const order = (o) => {
+      const id = run(`INSERT INTO council_orders(ref, title, kind, priority, status, objective, details, location, rank, deadline, to_instructors, issued_by, issued_at, created_by)
+                      VALUES (?,?,?,?,?,?,?,?,?,?,?,?, datetime('now', '-1 day'), ?)`, null, o.title, o.kind, o.priority || 'normale', o.status, o.objective, o.details || null,
+      o.location || null, o.rank || null, o.deadline || null, o.instructors ? 1 : 0, ids.commandant, ids.commandant).id;
+      run('UPDATE council_orders SET ref = ? WHERE id = ?', `ODM-${new Date().getFullYear()}-${String(id).padStart(3, '0')}`, id);
+      for (const b of o.bats || []) run('INSERT INTO council_order_battalions(order_id, battalion_id) VALUES (?,?)', id, b);
+      for (const [who, kind, text] of o.log || []) run('INSERT INTO council_order_log(order_id, user_id, kind, text) VALUES (?,?,?,?)', id, who, kind, text);
+      return id;
+    };
+    order({ title: 'Patrouilles renforcées à la frontière nord', kind: 'mission', priority: 'haute', status: 'emis', rank: 'C', bats: [b1], location: 'Col du nord',
+      objective: 'Repérer tout mouvement ennemi autour du col nord pendant une semaine.', details: 'Deux patrouilles par jour, rapport chaque soir au Conseil.', deadline: at(6, 20),
+      log: [[ids.commandant, 'statut', 'Ordre émis']] });
+    order({ title: 'Former les Genin au pistage', kind: 'instruction', status: 'en_cours', instructors: true, deadline: at(14, 20),
+      objective: 'Chaque Genin doit avoir suivi au moins une séance de pistage avant la fin du mois.',
+      log: [[ids.commandant, 'statut', 'Ordre émis'], [ids.instructeur, 'statut', 'Réception accusée'], [ids.instructeur, 'commentaire', 'Deux séances prévues la semaine prochaine.']] });
+    order({ title: 'Préparer un poste de soins avancé', kind: 'logistique', status: 'accuse', bats: [med], deadline: at(5, 18),
+      objective: 'Un poste de soins prêt à suivre la Force de réaction rapide en cas de mobilisation.', log: [[ids.commandant, 'statut', 'Ordre émis'], [ids.chefmedic, 'statut', 'Réception accusée']] });
+    run('INSERT INTO council_meetings(title, starts_at, location, agenda, created_by) VALUES (?,?,?,?,?)', 'Réunion mensuelle du Conseil', at(3, 20), 'Salle du Conseil',
+      '1. Bilan des ordres en cours\n2. Rotation des bataillons de base\n3. Préparation de la défense du col nord', ids.kage);
+    const prop = run('INSERT INTO council_proposals(title, body, author_id) VALUES (?,?,?)', 'Rotation mensuelle des bataillons de base',
+      'Chaque mois, un bataillon de base différent assure la garde du village, pour ne pas épuiser toujours les mêmes.', ids.commandant).id;
+    run("INSERT INTO council_votes(proposal_id, user_id, vote) VALUES (?, ?, 'pour')", prop, ids.commandant);
   });
   for (const u of all('SELECT id FROM users')) core.checkBadges(u.id);
   console.log('Données de démonstration créées. Comptes : kage, commandant, chefmedic, instructeur, evaluatrice, haru, taro, yuki, choro, rin, visiteur – mot de passe konoha123');

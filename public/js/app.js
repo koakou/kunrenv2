@@ -1,5 +1,5 @@
 // Point d'entrée : chargement de la session, menu selon les droits, routeur.
-import { api, state, html, raw, mount, can, isNinja, leads, avatar, toast, loading, esc } from './lib.js';
+import { api, state, html, raw, mount, can, isNinja, leads, avatar, toast, loading, esc, icon } from './lib.js';
 import * as home from './pages/home.js';
 import * as auth from './pages/auth.js';
 import * as courses from './pages/courses.js';
@@ -15,6 +15,7 @@ import * as dip from './pages/diplomatie.js';
 import * as msg from './pages/messages.js';
 import * as locker from './pages/locker.js';
 import * as calls from './pages/calls.js';
+import * as council from './pages/council.js';
 import { listenPush, disablePush } from './push.js';
 import { reveal, checkMilestones } from './fx.js';
 import { initPalette } from './palette.js';
@@ -58,6 +59,13 @@ const ROUTES = [
   ['diplomatie/casier/:id', locker.item],
   ['messages', msg.inbox],
   ['messages/:id', msg.conversation],
+  ['conseil', council.overview],
+  ['conseil/ordres', council.orders],
+  ['conseil/reunions', council.meetings],
+  ['conseil/votes', council.votes],
+  ['conseil/membres', council.members],
+  ['ordres', council.myOrders],
+  ['ordres/:id', council.order],
   ['admin', admin.render],
   ['admin/:tab', admin.render],
 ];
@@ -95,16 +103,21 @@ function navGroups() {
     }
     if (isNinja() || (me.spaces || []).length) mine.push({ href: '#/messages', icon: '文', label: 'Messagerie', key: 'messages', badge: me.unreadMessages });
     g.push({ title: 'Mon espace', items: mine });
-    if ((me.spaces || []).includes('diplomatie')) g.push({ title: 'Espaces', items: [{ href: '#/diplomatie', icon: '和', label: 'Diplomatie', key: 'diplomatie' }] });
+    const spaces = [];
+    if (me.council) spaces.push({ href: '#/conseil', icon: '策', label: 'Conseil stratégique', key: 'conseil' });
+    if ((me.spaces || []).includes('diplomatie')) spaces.push({ href: '#/diplomatie', icon: '和', label: 'Diplomatie', key: 'diplomatie' });
+    if (spaces.length) g.push({ title: 'Espaces', items: spaces });
     const staff = [];
     if (can('event.create') || leads().length || can('attendance.manage')) staff.push({ href: '#/studio', icon: '師', label: 'Bureau de l\'instruction', key: 'studio' });
     if (me.locker) staff.push({ href: '#/casier', icon: '箱', label: 'Mon casier', key: 'casier' });
+    // Ordres du Conseil : pour ceux qui en reçoivent (instructeurs, chefs de bataillon, ninjas nommés)
+    if (me.orders || me.roles.includes('instructeur') || leads().length) staff.push({ href: '#/ordres', icon: '令', label: 'Ordres de mission', key: 'ordres', badge: me.orders });
     if (can('scouting.write') || can('scouting.review')) staff.push({ href: '#/reperage', icon: '眼', label: 'Parchemin de repérage', key: 'reperage' });
     if (can('application.decide') || can('test.grade') || leads().length || me.roles.includes('instructeur')) staff.push({ href: '#/recrutement', icon: '判', label: 'Recrutement', key: 'recrutement' });
     if (can('test.manage') || leads().length) staff.push({ href: '#/tests', icon: '試', label: 'Examens écrits', key: 'tests' });
     if (staff.length) g.push({ title: 'Encadrement', items: staff });
     const adm = [];
-    if (can('stats.view') || can('user.manage') || can('admin.site') || can('audit.view') || can('assignment.edit') || can('battalion.admin')) adm.push({ href: '#/admin', icon: '令', label: me.roles.includes('admin') ? 'Administration' : 'Commandement', key: 'admin' });
+    if (can('stats.view') || can('user.manage') || can('admin.site') || can('audit.view') || can('assignment.edit') || can('battalion.admin')) adm.push({ href: '#/admin', icon: '司', label: me.roles.includes('admin') ? 'Administration' : 'Commandement', key: 'admin' });
     if (adm.length) g.push({ title: 'Direction', items: adm });
   }
   return g;
@@ -149,7 +162,7 @@ function layout() {
     <div class="top-actions">
       <button class="icon-btn" id="theme-btn" aria-label="Changer de thème" title="Clair / sombre">☾</button>
       ${me ? html`
-        <a class="icon-btn bell" href="#/notifications" aria-label="Notifications">🔔${me.unread ? html`<span class="dot">${me.unread > 99 ? '99+' : me.unread}</span>` : ''}</a>
+        <a class="icon-btn bell" href="#/notifications" aria-label="Notifications">${icon('bell')}${me.unread ? html`<span class="dot">${me.unread > 99 ? '99+' : me.unread}</span>` : ''}</a>
         <a class="me-chip" href="#/fiche">${avatar(me, 30)}<span>${me.char_name || me.display_name}<small>${me.grade || (isNinja() ? 'Ninja' : 'Aspirant')}</small></span></a>`
     : html`<a class="btn primary small" href="#/connexion">Se connecter</a>`}
     </div>
@@ -174,7 +187,7 @@ function flashBanner() {
   if (!f || localStorage.getItem(FLASH_KEY) === String(f.id)) return '';
   const link = f.link || (f.battalion_id ? `#/bataillons/${f.battalion_id}` : '#/annonces');
   const body = (f.body || '').replace(/\s+/g, ' ').trim();
-  return html`<div class="flash-banner" role="status"><span class="flash-ico" aria-hidden="true">📣</span>
+  return html`<div class="flash-banner" role="status"><span class="flash-ico" aria-hidden="true">告</span>
     <a href="${link}" class="grow"><b>${f.battalion ? `${f.battalion} · ` : ''}${f.title}</b>${body ? html`<span>${body.length > 140 ? body.slice(0, 138) + '…' : body}</span>` : ''}</a>
     <button class="icon-btn" data-flash-close="${f.id}" aria-label="Masquer l'annonce">✕</button></div>`;
 }
@@ -261,7 +274,7 @@ async function pollUnread() {
     if (n !== state.me.unread) {
       state.me.unread = n;
       const bell = document.querySelector('.bell');
-      if (bell) bell.innerHTML = '🔔' + (n ? `<span class="dot">${n > 99 ? '99+' : n}</span>` : '');
+      if (bell) bell.innerHTML = String(icon('bell')) + (n ? `<span class="dot">${n > 99 ? '99+' : n}</span>` : '');
     }
   } catch { /* hors ligne */ }
   if (!isNinja() && !(state.me.spaces || []).length) return;
