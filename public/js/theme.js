@@ -3,6 +3,4 @@
 try {
   var t = localStorage.getItem('kunren-theme');
   if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
-} catch (e) {
-  /* stockage indisponible : thème par défaut */
-}
+} catch (e) { /* stockage indisponible : thème par défaut */ }
