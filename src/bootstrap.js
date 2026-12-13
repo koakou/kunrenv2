@@ -7,17 +7,10 @@ exports.ensureAdmin = function ensureAdmin() {
   if (!username || !password) return;
   let u = get('SELECT id FROM users WHERE username = ?', username);
   if (!u) {
-    const r = run(
-      'INSERT INTO users(username, password_hash, display_name, char_name) VALUES (?,?,?,?)',
-      username,
-      hashPassword(password),
-      username,
-      username,
-    );
+    const r = run('INSERT INTO users(username, password_hash, display_name, char_name) VALUES (?,?,?,?)', username, hashPassword(password), username, username);
     u = { id: r.id };
     audit(null, 'création admin', username);
   }
-  for (const role of ['admin', 'ninja'])
-    run('INSERT OR IGNORE INTO user_roles(user_id, role) VALUES (?, ?)', u.id, role);
+  for (const role of ['admin', 'ninja']) run('INSERT OR IGNORE INTO user_roles(user_id, role) VALUES (?, ?)', u.id, role);
   // Les identifiants Discord listés dans ADMIN_DISCORD_IDS deviennent admin à leur connexion (voir auth.js).
 };
