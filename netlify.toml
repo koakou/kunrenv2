@@ -48,3 +48,14 @@
   for = "/sw.js"
   [headers.values]
     Cache-Control = "no-cache"
+
+# Pages, scripts et styles : toujours revérifiés, pour qu'une mise à jour soit visible tout de suite
+[[headers]]
+  for = "/js/*"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/css/*"
+  [headers.values]
+    Cache-Control = "no-cache"

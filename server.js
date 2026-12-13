@@ -122,6 +122,10 @@ app.use(
   express.static(path.join(__dirname, 'public'), {
     index: 'index.html',
     maxAge: process.env.NODE_ENV === 'production' ? '1h' : 0,
+    // Pages, scripts et styles : le navigateur revérifie à chaque visite, pour qu'une mise à jour soit visible tout de suite
+    setHeaders(res, file) {
+      if (/\.(html|js|css|webmanifest)$/.test(file)) res.setHeader('Cache-Control', 'no-cache');
+    },
   }),
 );
 app.get('*', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
